@@ -109,6 +109,12 @@ def submit_batch(state, on_reject=None):
     for sid, (f, data, h) in cands.items():
         if sid not in state["confirmed"]:
             state["rejected"].setdefault(sid, []).append(h)
+            meta = CAND / f"{sid}.json"
+            if meta.exists() and json.loads(meta.read_text()).get("verdict", "").startswith("TL"):
+                dfile = config.WORK / "tl_distrust.json"
+                d = set(json.loads(dfile.read_text())) if dfile.exists() else set()
+                d.add(sid)
+                dfile.write_text(json.dumps(sorted(d)))
             log_event("REJECTED", id=sid)
             if on_reject:
                 on_reject(sid)

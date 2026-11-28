@@ -36,6 +36,13 @@ MULTI_RE = re.compile(r"любой из них|любую из них|любое
 MAX_OUT = 2000
 
 
+def tl_distrust():
+    """Solutions whose TL candidates the judge already rejected: the judge is faster than our
+    machine for them, so only a hard timeout (2.5x the limit) counts from now on."""
+    f = config.WORK / "tl_distrust.json"
+    return set(json.loads(f.read_text())) if f.exists() else set()
+
+
 def ask(prompt, tag, temperature=0.4, max_tokens=MAX_OUT):
     with _llm_slots:
         return llm.ask(prompt, system=prompts.SYSTEM, tag=tag, temperature=temperature, max_tokens=max_tokens)
@@ -219,7 +226,7 @@ class TaskRunner:
             # Timing under parallel load is noisy: re-time this input alone.
             with _timing_lock:
                 r = runner.run(argv, inp, timeout=max(thr * 2.5, 3))
-            if r.status == "TL" or r.secs > thr * 1.15:
+            if r.status == "TL" or (r.secs > thr * 1.15 and sid not in tl_distrust()):
                 return f"TL({r.secs:.2f}s)"
             # The judge machine is usually slower than a laptop: remember the slowest valid input.
             if r.secs > thr * 0.4 and r.secs > self.slowest.get(sid, (0, ""))[0]:
