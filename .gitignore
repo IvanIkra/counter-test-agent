@@ -1,0 +1,8 @@
+.env
+.secrets/
+work/
+__pycache__/
+*.pyc
+.venv/
+tasks/
+problems.zip

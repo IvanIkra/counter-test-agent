@@ -1,0 +1,105 @@
+"""CLI.
+
+python -m hacker fetch                       download problem list + limits (work/problems.json)
+python -m hacker run [--tasks DIR] [--groups 1,2] [--budget 900] [--no-submit]
+python -m hacker submit                      submit pending candidates once
+python -m hacker status                      show confirmed / candidates per problem
+"""
+import argparse
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from . import config, fetch, submit, tasks
+from .log import log_event
+
+
+def cmd_run(a):
+    all_tasks = tasks.load(Path(a.tasks))
+    if a.groups:
+        want = set(a.groups.split(","))
+        all_tasks = [t for t in all_tasks if t.group in want]
+    state = submit.load_state()
+    if not a.no_submit:
+        try:
+            submit.sync_progress(state)
+            submit.save_state(state)
+        except Exception as e:
+            log_event("progress_error", error=repr(e)[:200])
+    done = set(state["confirmed"])
+    runners = {}
+    from .pipeline import TaskRunner
+
+    def on_reject(sid):
+        g = sid.split("-")[0]
+        if g in runners:
+            runners[g].hacked.discard(sid)
+
+    stop = threading.Event()
+    th = None
+    if not a.no_submit:
+        th = threading.Thread(target=submit.loop, args=(stop, on_reject), daemon=True)
+        th.start()
+
+    def one(t):
+        try:
+            r = TaskRunner(t, hacked={w.id for w in t.wrong if w.id in done}, budget_s=a.budget,
+                           wait_confirm=not a.no_submit)
+            runners[t.group] = r
+            r.run()
+        except Exception as e:
+            log_event("task_error", group=t.group, error=repr(e)[:500])
+
+    with ThreadPoolExecutor(a.parallel) as ex:
+        list(ex.map(one, all_tasks))
+    if th:
+        log_event("info", msg="search finished; flushing submissions")
+        submit.submit_batch(submit.load_state(), on_reject)
+        stop.set()
+
+
+def cmd_status(a):
+    st = submit.load_state()
+    try:
+        submit.sync_progress(st)
+        submit.save_state(st)
+    except Exception as e:
+        print("progress error:", e)
+    cand = {f.stem for f in (config.WORK / "candidates").glob("*.in")} if (config.WORK / "candidates").exists() else set()
+    conf = set(st["confirmed"])
+    print(f"confirmed {len(conf)}/50")
+    for g in range(1, 11):
+        row = []
+        for k in range(1, 6):
+            sid = f"{g}-{k}"
+            row.append("✔" if sid in conf else ("?" if sid in cand else "·"))
+        print(f"{g:>2}: {' '.join(row)}")
+
+
+def main():
+    p = argparse.ArgumentParser(prog="hacker")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("fetch")
+    r = sub.add_parser("run")
+    r.add_argument("--tasks", default=str(config.ROOT / "tasks"))
+    r.add_argument("--groups", default="")
+    r.add_argument("--budget", type=int, default=900, help="seconds per wrong solution")
+    r.add_argument("--parallel", type=int, default=10, help="tasks in parallel")
+    r.add_argument("--no-submit", action="store_true")
+    sub.add_parser("submit")
+    sub.add_parser("status")
+    a = p.parse_args()
+    if a.cmd == "fetch":
+        fetch.fetch_all()
+    elif a.cmd == "run":
+        cmd_run(a)
+    elif a.cmd == "submit":
+        st = submit.load_state()
+        submit.sync_progress(st)
+        submit.submit_batch(st)
+    elif a.cmd == "status":
+        cmd_status(a)
+
+
+if __name__ == "__main__":
+    main()

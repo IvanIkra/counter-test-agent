@@ -1,0 +1,113 @@
+"""All prompts sent to Qwen. Edit here to run prompt experiments (log the change in docs/EXPERIMENTS.md)."""
+
+SYSTEM = (
+    "You are an expert competitive programmer and a careful tester. "
+    "You write correct, simple, self-contained code. Answer concisely."
+)
+
+REFERENCE = """Write a CORRECT Python 3 solution for the problem below.
+Correctness matters far more than speed: prefer the most straightforward / brute-force approach
+that is obviously correct on small inputs (the inputs we test with are small).
+Handle every special case described in the statement exactly (output format, edge cases, ties).
+Read from stdin, write to stdout. Use Python integers (no overflow).
+Return only one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
+VALIDATOR = """Write a Python 3 input validator for the problem below.
+It reads the whole test from stdin and must exit with code 0 if the input satisfies EVERY constraint
+and format rule in the statement, and exit with code 1 (after printing the reason to stderr) otherwise.
+Check: number of lines and tokens, integer formats, all value ranges, sizes, and any structural
+guarantees stated (distinctness, connectivity, sortedness, sum limits, etc.).
+If something is not stated, do not restrict it. Allow a trailing newline / trailing spaces.
+Return only one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
+GENERATOR = """Write a Python 3 random test generator for the problem below.
+Usage: python gen.py SEED MODE
+- SEED: integer, seed random with it.
+- MODE: "small" -> tiny inputs (sizes and values mostly 1..10, sometimes up to 30) so brute force is fast;
+         "edge"  -> inputs built around boundaries: minimal values, maximal values from the constraints,
+                    equal elements, zeros/ones, degenerate structures, values near 2^31 / 2^63 if allowed;
+         "medium"-> moderate sizes (up to ~200 elements) with random values over the full allowed range.
+Every generated input MUST satisfy all constraints of the statement exactly.
+Print one test to stdout. Return only one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
+CHECKER = """Decide whether the problem below has a UNIQUE correct output for every input
+(ignoring whitespace and letter case of words like YES/NO).
+If it is unique, reply with the single word UNIQUE and nothing else.
+Otherwise (the statement allows "any" of several answers, or real-number answers with tolerance)
+write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE`.
+It reads the test input and the contestant output and exits 0 if the output is a correct answer,
+1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
+compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
+Be robust to malformed output (wrong token count, non-numbers -> exit 1).
+Return one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
+ANALYZE = """Below is a problem and a WRONG solution ({language}) that fails on some valid input.
+Find the bug. Think about: off-by-one, boundaries (min/max values), overflow of 32/64-bit ints,
+special cases from the statement, wrong formula, wrong output format, uninitialized values,
+precision, and too-slow complexity (time limit {tl} s).
+
+First briefly explain the bug(s) (at most 10 lines).
+Then give up to {n} DIFFERENT concrete inputs that make this solution give a wrong answer, crash or
+exceed the time limit. Each input must satisfy all constraints of the statement.
+Wrap EACH input exactly like this:
+<test>
+...input...
+</test>
+Keep inputs short unless the bug needs a large input; if a large input is needed, instead write a
+Python generator for it in a ```python block that prints the input.
+
+PROBLEM STATEMENT:
+{statement}
+
+WRONG SOLUTION:
+```
+{source}
+```
+"""
+
+TARGETED_GEN = """Below is a problem and a WRONG solution ({language}).
+Write a Python 3 random test generator that is biased towards inputs that trigger the bug in THIS
+solution (based on your analysis of the code), while still covering random cases.
+Usage: python gen.py SEED  (seed random with SEED). Keep inputs small (brute force must check them
+quickly) unless the bug needs big numbers. Every input MUST satisfy all constraints.
+Return a short explanation of the suspected bug, then one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+
+WRONG SOLUTION:
+```
+{source}
+```
+"""
+
+TLE_GEN = """Below is a problem and a solution ({language}) that may be too slow (time limit {tl} s).
+Analyse its worst-case complexity and write a Python 3 program that prints ONE maximal valid input
+designed to make THIS solution as slow as possible (or blow up recursion depth / memory).
+Respect every constraint of the statement exactly (maximal sizes and values are allowed).
+The generator must finish in a few seconds. Return one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+
+SOLUTION:
+```
+{source}
+```
+"""
