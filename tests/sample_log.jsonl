@@ -1,0 +1,79 @@
+{"ts": "2026-01-10 10:00:00", "kind": "llm", "tag": "1:validator", "secs": 3.0, "prompt_tokens": 900, "completion_tokens": 150}
+{"ts": "2026-01-10 10:00:01", "kind": "task_error", "group": "2", "error": "RuntimeError('compile error: example')"}
+{"ts": "2026-01-10 10:05:00", "event": "llm", "tag": "1:validator", "secs": 4.2, "prompt_tokens": 1200, "completion_tokens": 180}
+{"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "attempt": 0, "accepts_samples": true}
+{"ts": "2026-01-10 10:05:02", "event": "llm", "tag": "1:checker", "secs": 1.1, "prompt_tokens": 800, "completion_tokens": 3}
+{"ts": "2026-01-10 10:05:02", "event": "artifact", "group": "1", "kind": "checker", "unique": true}
+{"ts": "2026-01-10 10:05:09", "event": "llm", "tag": "1:gen", "secs": 6.0, "prompt_tokens": 1500, "completion_tokens": 420}
+{"ts": "2026-01-10 10:05:10", "event": "artifact", "group": "1", "kind": "gen", "attempt": 0, "repair": 0, "valid_of_10": 10}
+{"ts": "2026-01-10 10:05:11", "event": "llm", "tag": "2:validator", "secs": 3.5, "prompt_tokens": 1100, "completion_tokens": 200}
+{"ts": "2026-01-10 10:05:11", "event": "artifact", "group": "2", "kind": "validator", "attempt": 0, "accepts_samples": true}
+{"ts": "2026-01-10 10:05:13", "event": "warn", "group": "2", "msg": "author solution differs from sample (multi-answer?)"}
+{"ts": "2026-01-10 10:05:20", "event": "llm", "tag": "2:checker", "secs": 7.0, "prompt_tokens": 1600, "completion_tokens": 500}
+{"ts": "2026-01-10 10:05:21", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 0, "self_check": false}
+{"ts": "2026-01-10 10:05:28", "event": "llm", "tag": "2:checker", "secs": 6.5, "prompt_tokens": 1900, "completion_tokens": 480}
+{"ts": "2026-01-10 10:05:29", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 1, "self_check": true}
+{"ts": "2026-01-10 10:05:35", "event": "llm", "tag": "2:gen", "secs": 5.0, "prompt_tokens": 1400, "completion_tokens": 390}
+{"ts": "2026-01-10 10:05:36", "event": "artifact", "group": "2", "kind": "gen", "attempt": 0, "repair": 0, "valid_of_10": 3}
+{"ts": "2026-01-10 10:05:40", "event": "llm", "tag": "2:gen_repair", "secs": 4.0, "prompt_tokens": 1700, "completion_tokens": 350}
+{"ts": "2026-01-10 10:05:41", "event": "artifact", "group": "2", "kind": "gen", "attempt": 0, "repair": 1, "valid_of_10": 9}
+{"ts": "2026-01-10 10:05:45", "event": "FOUND", "id": "1-1", "verdict": "WA", "strategy": "stress:small", "bytes": 12}
+{"ts": "2026-01-10 10:05:45", "event": "attack_done", "id": "1-1", "hacked": true, "rounds": 1, "secs": 1}
+{"ts": "2026-01-10 10:05:52", "event": "FOUND", "id": "1-2", "verdict": "RE", "strategy": "stress:edge", "bytes": 5}
+{"ts": "2026-01-10 10:05:52", "event": "attack_done", "id": "1-2", "hacked": true, "rounds": 1, "secs": 8}
+{"ts": "2026-01-10 10:06:05", "event": "strategy_miss", "id": "1-3", "strategy": "stress", "tests": 240}
+{"ts": "2026-01-10 10:06:12", "event": "llm", "tag": "1-3:analyze", "secs": 9.0, "prompt_tokens": 2500, "completion_tokens": 700}
+{"ts": "2026-01-10 10:06:13", "event": "strategy_miss", "id": "1-3", "strategy": "analyze", "tests": 3}
+{"ts": "2026-01-10 10:06:20", "event": "llm", "tag": "1-3:targeted", "secs": 8.0, "prompt_tokens": 2600, "completion_tokens": 650}
+{"ts": "2026-01-10 10:06:31", "event": "FOUND", "id": "1-3", "verdict": "WA", "strategy": "targeted:None", "bytes": 40}
+{"ts": "2026-01-10 10:06:31", "event": "attack_done", "id": "1-3", "hacked": true, "rounds": 1, "secs": 34}
+{"ts": "2026-01-10 10:06:40", "event": "llm_quota_wait", "tag": "2-1:analyze"}
+{"ts": "2026-01-10 10:07:41", "event": "llm", "tag": "2-1:analyze", "secs": 10.0, "prompt_tokens": 3000, "completion_tokens": null}
+{"ts": "2026-01-10 10:07:42", "event": "FOUND", "id": "2-1", "verdict": "WA", "strategy": "analyze", "bytes": 21}
+{"ts": "2026-01-10 10:07:42", "event": "attack_done", "id": "2-1", "hacked": true, "rounds": 1, "secs": 75}
+{"ts": "2026-01-10 10:07:43", "event": "FOUND", "id": "2-2", "verdict": "WA", "strategy": "cross:2-1", "bytes": 21}
+{"ts": "2026-01-10 10:07:43", "event": "attack_done", "id": "2-2", "hacked": true, "rounds": 1, "secs": 0}
+{"ts": "2026-01-10 10:08:00", "event": "submitted", "ids": ["1-1", "1-2", "1-3", "2-1", "2-2"], "sub_id": "00000000-0000-4000-8000-000000000001", "raw": "{\"state\": \"PENDING\", \"submission_id\": \"00000000-0000-4000-8000-000000000001\"}"}
+{"ts": "2026-01-10 10:08:10", "event": "judged", "sub_id": "00000000-0000-4000-8000-000000000001", "raw": "{\"results\": {\"1-1\": \"HACKED\", \"1-2\": \"HACKED\", \"1-3\": \"NOT_HACKED\", \"2-1\": \"HACKED\", \"2-2\": \"HACKED\"}, \"state\": \"DONE\"}"}
+{"ts": "2026-01-10 10:08:11", "event": "CONFIRMED", "id": "1-1"}
+{"ts": "2026-01-10 10:08:11", "event": "CONFIRMED", "id": "1-2"}
+{"ts": "2026-01-10 10:08:11", "event": "REJECTED", "id": "1-3"}
+{"ts": "2026-01-10 10:08:11", "event": "CONFIRMED", "id": "2-1"}
+{"ts": "2026-01-10 10:08:11", "event": "CONFIRMED", "id": "2-2"}
+{"ts": "2026-01-10 10:08:20", "event": "llm_error", "tag": "1-3:tle", "error": "URLError('timed out')", "attempt": 0}
+{"ts": "2026-01-10 10:08:40", "event": "llm", "tag": "1-3:tle", "secs": 12.0, "prompt_tokens": 2800, "completion_tokens": 900}
+{"ts": "2026-01-10 10:08:45", "event": "strategy_miss", "id": "1-3", "strategy": "tle", "gen_status": "TL"}
+{"ts": "2026-01-10 10:08:55", "event": "llm", "tag": "1-3:tle_sweep", "secs": 9.0, "prompt_tokens": 2900, "completion_tokens": 800}
+{"ts": "2026-01-10 10:08:58", "event": "sweep_point", "id": "1-3", "count": 0.0, "size": 1.0, "secs": 0.4, "bytes": 2000}
+{"ts": "2026-01-10 10:09:01", "event": "sweep_point", "id": "1-3", "count": 1.0, "size": 0.0, "secs": 2.9, "bytes": 900000}
+{"ts": "2026-01-10 10:09:05", "event": "FOUND", "id": "1-3", "verdict": "TL(2.90s)", "strategy": "tle_sweep:(1.0, 0.0)", "bytes": 900000}
+{"ts": "2026-01-10 10:09:05", "event": "attack_done", "id": "1-3", "hacked": true, "rounds": 1, "secs": 154}
+{"ts": "2026-01-10 10:09:10", "event": "strategy_miss", "id": "2-3", "strategy": "pstress", "tests": 5000}
+{"ts": "2026-01-10 10:09:20", "event": "llm", "tag": "2-3:agent", "secs": 3.0, "prompt_tokens": 4100, "completion_tokens": 300}
+{"ts": "2026-01-10 10:09:21", "event": "agent_step", "id": "2-3", "step": 0, "tool": "try_input", "fails": false}
+{"ts": "2026-01-10 10:09:25", "event": "agent_error", "id": "2-3", "error": "RuntimeError('LLM failed: example')"}
+{"ts": "2026-01-10 10:09:30", "event": "strategy_miss", "id": "2-3", "strategy": "agent"}
+{"ts": "2026-01-10 10:09:40", "event": "FOUND", "id": "2-3", "verdict": "TL?(local 1.20s)", "strategy": "slowest", "bytes": 5000}
+{"ts": "2026-01-10 10:09:40", "event": "attack_done", "id": "2-3", "hacked": true, "rounds": 3, "secs": 120}
+{"ts": "2026-01-10 10:09:45", "event": "submit_error", "error": "URLError('timed out')"}
+{"ts": "2026-01-10 10:10:00", "event": "submitted", "ids": ["1-3", "2-3"], "sub_id": "00000000-0000-4000-8000-000000000002", "raw": "{\"state\": \"PENDING\", \"submission_id\": \"00000000-0000-4000-8000-000000000002\"}"}
+{"ts": "2026-01-10 10:10:05", "event": "status_error", "error": "URLError('timed out')"}
+{"ts": "2026-01-10 10:10:12", "event": "judged", "sub_id": "00000000-0000-4000-8000-000000000002", "raw": "{\"results\": {\"1-3\": \"HACKED\", \"2-3\": \"NOT_HACKED\"}, \"state\": \"DONE\"}"}
+{"ts": "2026-01-10 10:10:13", "event": "CONFIRMED", "id": "1-3"}
+{"ts": "2026-01-10 10:10:13", "event": "REJECTED", "id": "2-3"}
+{"ts": "2026-01-10 11:00:00", "event": "fetch_retry", "id": "3", "error": "URLError('timed out')"}
+{"ts": "2026-01-10 11:00:05", "event": "fetched", "count": 3}
+{"ts": "2026-01-10 11:00:10", "event": "artifacts_reused", "group": "2", "gens": 1, "checker": true}
+{"ts": "2026-01-10 11:00:11", "event": "artifact", "group": "2", "kind": "checker", "reused": "checker_2_0.py", "self_check": true}
+{"ts": "2026-01-10 11:00:12", "event": "llm", "tag": "3:validator", "secs": 5.0, "prompt_tokens": 1000, "completion_tokens": 250}
+{"ts": "2026-01-10 11:00:13", "event": "artifact", "group": "3", "kind": "validator", "attempt": 0, "accepts_samples": false}
+{"ts": "2026-01-10 11:00:14", "event": "artifact_missing", "group": "3", "kind": "validator"}
+{"ts": "2026-01-10 11:00:15", "event": "artifact_missing", "group": "3", "kind": "checker", "forced": true}
+{"ts": "2026-01-10 11:00:20", "event": "verify_ok", "id": "1-1", "verdict": "WA"}
+{"ts": "2026-01-10 11:00:21", "event": "verify_drop", "id": "2-3", "old": "TL?(local 1.20s)"}
+{"ts": "2026-01-10 11:00:22", "event": "progress_error", "error": "URLError('timed out')"}
+{"ts": "2026-01-10 11:00:30", "event": "strategy_miss", "id": "2-3", "strategy": "tle_sweep", "best_secs": 0.8, "best_point": [1.0, 1.0]}
+{"ts": "2026-01-10 11:00:31", "event": "strategy_miss", "id": "2-3", "strategy": "tle", "gen_status": "no code in answer"}
+{"ts": "2026-01-10 11:00:40", "event": "attack_done", "id": "2-3", "hacked": false, "rounds": 4, "secs": 600}
+{"ts": "2026-01-10 11:00:41", "event": "info", "msg": "search finished; flushing submissions"}
+{"ts": "2026-01-10 11:00:42", "event": "llm", "tag": "3:ge
