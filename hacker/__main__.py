@@ -3,6 +3,7 @@
 python -m hacker fetch                       download problem list + limits (work/problems.json)
 python -m hacker run [--tasks DIR] [--groups 1,2] [--budget 900] [--no-submit]
 python -m hacker submit                      submit pending candidates once
+python -m hacker watch                       keep submitting new candidates every 31 s
 python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker, isolated timing)
 python -m hacker status                      show confirmed / candidates per problem
 """
@@ -100,6 +101,7 @@ def main():
     r.add_argument("--parallel", type=int, default=10, help="tasks in parallel")
     r.add_argument("--no-submit", action="store_true")
     sub.add_parser("submit")
+    sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")
     v = sub.add_parser("verify", help="re-judge saved candidates with current code before submitting")
     v.add_argument("--tasks", default=str(config.ROOT / "tasks"))
@@ -113,6 +115,8 @@ def main():
         st = submit.load_state()
         submit.sync_progress(st)
         submit.submit_batch(st)
+    elif a.cmd == "watch":
+        submit.loop(threading.Event())
     elif a.cmd == "status":
         cmd_status(a)
     elif a.cmd == "verify":

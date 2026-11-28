@@ -33,6 +33,7 @@ python3 -m hacker run                    # all tasks, search + automatic submiss
 python3 -m hacker run --groups 3,8       # some tasks only
 python3 -m hacker run --no-submit        # search only, candidates in work/candidates/
 python3 -m hacker submit                 # submit pending candidates once
+python3 -m hacker watch                  # keep submitting new candidates (one machine only)
 python3 -m hacker status                 # 10x5 grid of hacked solutions
 ```
 
