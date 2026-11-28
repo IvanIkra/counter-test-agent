@@ -10,8 +10,8 @@ Two roles. Each role owns its files; ask the owner before changing someone else'
 
 | Role | Owns | Does |
 |------|------|------|
-| System & operator | `hacker/*` except `hacker/report.py`, `docs/LOG_FORMAT.md`, `docs/BUGS.md` | Runs the system: the **only** machine that calls the model and submits. Improves strategies and prompts generically, rehearses the final, keeps the log format documented. |
-| Report & defense | `hacker/report.py`, `tests/`, `docs/` (other files), `README.md` | Builds the per-strategy report from the log, checks the system from a clean checkout, prepares the defense. |
+| System & operator | `hacker/*` except the files of the other role, `docs/LOG_FORMAT.md`, `docs/BUGS.md` | Runs the system: the **only** machine that calls the model and submits. Improves strategies and prompts generically, rehearses the final, keeps the log format documented. |
+| Report & defense | `hacker/report.py`, `hacker/bench.py`, `hacker/probes.py`, `tests/` (including the `tests/bench/` problems), `docs/` (other files), `README.md` | Builds the per-strategy report from the log, checks the system from a clean checkout, prepares the defense. |
 
 ## How the two parts fit together
 
@@ -21,6 +21,12 @@ Two roles. Each role owns its files; ask the owner before changing someone else'
 - **CI** (`.github/workflows/ci.yml`) runs on every push to `main`: compile, CLI smoke test and
   `tests/check_log_format.py`, which fails if the code writes an undocumented event. Once the
   report exists it also runs on the sample log. Keep CI green; fix a red build before anything else.
+- **Library hand-off:** `hacker/probes.py` is a pure-function library (no model calls) with the
+  signatures fixed in its issue; the operator wires it into `hacker/pipeline.py`. Change a
+  signature only after agreeing in the issue.
+- **Benchmark:** harness changes are measured on `tests/bench/` (made-up problems the system has
+  never seen), scored by `python3 -m hacker bench` against reference validators, not on the
+  online problems, which are already solved.
 - **Tasks** live in GitHub Issues, one per deliverable, with an owner and a "done when" list.
   Close them from the commit: `Closes #N`.
 - **Hand-offs:** the operator shares the real log as an archive (`work-share.zip`, see the
