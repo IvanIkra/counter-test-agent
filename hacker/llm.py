@@ -10,7 +10,7 @@ from . import config
 from .log import log_event
 
 
-def chat(messages, temperature=0.4, max_tokens=4096, tag="", retries=4, timeout=300):
+def chat(messages, temperature=0.4, max_tokens=4096, tag="", retries=8, timeout=300):
     body = json.dumps({
         "model": config.LLM_MODEL,
         "messages": messages,
@@ -37,6 +37,12 @@ def chat(messages, temperature=0.4, max_tokens=4096, tag="", retries=4, timeout=
             return text
         except urllib.error.HTTPError as e:
             body = e.read()[:300]
+            if e.code == 429 and b"insufficient_quota" in body and busy < 200:
+                # token quota is a rolling window: wait for it to refill instead of failing the task
+                busy += 1
+                log_event("llm_quota_wait", tag=tag)
+                time.sleep(60)
+                continue
             if e.code == 429 and b"concurrency" in body and busy < 200:
                 # server-side limit on simultaneous generations: wait, do not burn an attempt
                 busy += 1
@@ -69,12 +75,16 @@ def chat_tools(messages, tools, temperature=0.4, max_tokens=4096, tag="", timeou
         except urllib.error.HTTPError as e:
             b = e.read()[:300]
             if e.code == 429:
-                time.sleep(2 + random.random() * 3)
+                if b"insufficient_quota" in b:
+                    log_event("llm_quota_wait", tag=tag)
+                    time.sleep(60)
+                else:
+                    time.sleep(2 + random.random() * 3)
                 continue
             if attempt >= 3:
                 raise RuntimeError(f"LLM HTTP {e.code}: {b!r}")
-        except Exception as e:
-            if attempt >= 3:
+        except Exception as e:  # flaky TLS / disconnects seen on this server
+            if attempt >= 8:
                 raise RuntimeError(f"LLM failed: {e!r}")
         time.sleep(5)
     raise RuntimeError("LLM busy")
