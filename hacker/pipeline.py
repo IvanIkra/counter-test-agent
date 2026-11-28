@@ -33,6 +33,59 @@ _timing_lock = threading.Lock()
 MULTI_RE = re.compile(r"любой из них|любую из них|любое из них|выведите любо|выведите люб|если (таких|решений|ответов) несколько|any of them|print any|output any|multiple (possible )?answers", re.I)
 
 
+# A checker must reject at least this share of mutated author outputs. Not 100%: in multi-answer
+# problems some mutations (two lines swapped, ...) can still be correct answers.
+MUTANT_REJECT = 0.75
+
+try:  # pure-function library from #8; the local fallback below keeps the same signature
+    from .probes import mutate_output
+except ImportError:
+    mutate_output = None
+
+
+def _mutate_output(out, seed=0, n=20):
+    """Up to n distinct outputs that differ from `out`: one number +-1 / 0 / -1 / large, two lines
+    swapped, last line dropped, a line duplicated, last token dropped. Deterministic for a seed."""
+    if mutate_output is not None:
+        return mutate_output(out, seed=seed, n=n)
+    rnd = random.Random(seed)
+    lines = out.rstrip("\n").split("\n")
+    toks = [(i, j, t) for i, ln in enumerate(lines) for j, t in enumerate(ln.split())]
+    nums = [x for x in toks if re.fullmatch(r"-?\d+(\.\d+)?", x[2])]
+    cands = []
+
+    def with_token(i, j, new):
+        ls = [ln.split() for ln in lines]
+        ls[i][j] = new
+        return "\n".join(" ".join(t) for t in ls) + "\n"
+
+    for i, j, t in rnd.sample(nums, min(len(nums), 5)):
+        v = float(t) if "." in t else int(t)
+        for new in (v + 1, v - 1, 0, -1, 10**9 + 7):
+            if new != v:
+                cands.append(with_token(i, j, f"{new:.6f}" if isinstance(v, float) else str(new)))
+    if len(lines) >= 2:
+        a, b = rnd.sample(range(len(lines)), 2)
+        ls = lines[:]
+        ls[a], ls[b] = ls[b], ls[a]
+        cands.append("\n".join(ls) + "\n")
+        cands.append("\n".join(lines[:-1]) + "\n")
+    if lines:
+        k = rnd.randrange(len(lines))
+        cands.append("\n".join(lines[:k + 1] + lines[k:]) + "\n")
+    if toks:
+        ls = [ln.split() for ln in lines]
+        last = max(i for i, l in enumerate(ls) if l)
+        ls[last] = ls[last][:-1]
+        cands.append("\n".join(" ".join(t) for t in ls) + "\n")
+    out_toks, res, seen = out.split(), [], set()
+    for c in cands:
+        if c.split() != out_toks and c.split() and c not in seen:
+            seen.add(c)
+            res.append(c)
+    return res[:n]
+
+
 # Output tokens are the scarce resource (~500k/hour per team), so answers are capped.
 MAX_OUT = 2000
 
@@ -77,6 +130,7 @@ class TaskRunner:
         self.wrong = {w.id: (w, runner.build(w.source, w.language, self.bin)) for w in task.wrong}
         self.validators, self.gens, self.checker = [], [], None
         self.alt_validator = None  # second, independent validator: reconciled, then a second opinion on candidates
+        self._lenient = None       # best checker that failed only the mutation test (fallback)
         self._disputes = {}        # sha1 of a candidate the two validators disagree on -> valid (arbiter answer)
         self._dispute_lock = threading.Lock()
         self.oracle_rejects = {}   # sid -> inputs the validator accepted but the author solution failed on
@@ -222,6 +276,7 @@ class TaskRunner:
     def build_checker(self, tries=6):
         forced = self.multi_answer_hint()
         code, fb = None, ""
+        self._lenient = None  # (rejected share, checker) of the best checker that failed only the mutation test
         for i in range(tries):
             if code and fb:
                 prompt = prompts.REPAIR.format(what="output checker (usage: python checker.py INPUT_FILE OUTPUT_FILE ANSWER_FILE)",
@@ -239,6 +294,12 @@ class TaskRunner:
             ok, code, fb = self._try_checker(text, i)
             if ok:
                 return
+        if self._lenient:
+            # a lenient checker still catches WA on outputs it rejects; no checker would trust no WA at all
+            self.checker = self._lenient[1]
+            log_event("artifact", group=self.t.group, kind="checker", fallback=True, self_check=True,
+                      mutants_rejected_share=round(self._lenient[0], 2))
+            return
         if forced and self._reuse_old_checker():
             return
         log_event("artifact_missing", group=self.t.group, kind="checker", forced=forced)
@@ -258,6 +319,31 @@ class TaskRunner:
                 fb = fb or "The checker ACCEPTED an empty output; it must reject it."
         return good, fb
 
+    def _mutation_test(self, c, inputs, per_input=12):
+        """Run the checker on mutated author outputs. Returns (rejected share, total, feedback)."""
+        total = rejected = 0
+        accepted = []
+        for k, inp in enumerate(inputs):
+            ans = runner.run(self.correct, inp, timeout=max(self.t.tl_threshold * 5, 10)).out
+            if not ans.strip():
+                continue
+            for m in _mutate_output(ans, seed=k, n=per_input):
+                total += 1
+                if self._check_with(c, inp, m, ans):
+                    accepted.append((inp, ans, m))
+                else:
+                    rejected += 1
+        share = rejected / total if total else 1.0
+        fb = ""
+        if accepted:
+            inp, ans, m = accepted[0]
+            fb = (f"The checker ACCEPTED {len(accepted)} of {total} outputs made by slightly changing the jury's "
+                  f"answer (a number changed, a line swapped, dropped or duplicated, a token removed). "
+                  f"Most such outputs are wrong answers. Check this one against the statement: if it is not a "
+                  f"correct answer for the input, the checker must reject it.\nInput:\n{inp[:500]}\n"
+                  f"Jury's answer:\n{ans[:300]}\nAccepted output:\n{m[:300]}")
+        return share, total, fb
+
     def _try_checker(self, text, i):
         """Self-check a checker; returns (ok, code, feedback)."""
         code = llm.last_python(text)
@@ -266,10 +352,47 @@ class TaskRunner:
         # unique file name per run: never overwrite a checker that worked before
         c = self._py(f"checker_{self.stamp}_{i}.py", code)
         good, fb = self._selfcheck_checker(c)
-        log_event("artifact", group=self.t.group, kind="checker", unique=False, attempt=i, self_check=good)
+        share, total = None, 0
+        if good:
+            share, total, mfb = self._mutation_test(c, [s for s, _ in self.samples])
+            if share < MUTANT_REJECT:
+                good, fb = False, mfb
+                if not self._lenient or share > self._lenient[0]:
+                    self._lenient = (share, c)
+        log_event("artifact", group=self.t.group, kind="checker", unique=False, attempt=i, self_check=good,
+                  mutants=total, mutants_rejected_share=None if share is None else round(share, 2))
         if good:
             self.checker = c
         return good, code, fb
+
+    def audit_checker(self, n=5):
+        """After the generators exist: mutation test on generated inputs, not only on the samples.
+        One repair attempt if the checker is too lenient there; the repair is kept only if it still
+        passes the sample self-check and rejects more mutations."""
+        if not self.checker or not self.gens:
+            return
+        inputs = []
+        for seed in range(1, 4 * n):
+            r = runner.run(self.gens[seed % len(self.gens)], "", 10, args=[str(seed), "small"])
+            if r.status == "OK" and r.out.strip() and self.valid(r.out) and r.out not in inputs:
+                inputs.append(r.out)
+            if len(inputs) >= n:
+                break
+        share, total, fb = self._mutation_test(self.checker, inputs)
+        repaired = False
+        if share < MUTANT_REJECT and fb:
+            code = llm.last_python(ask(prompts.REPAIR.format(
+                what="output checker (usage: python checker.py INPUT_FILE OUTPUT_FILE ANSWER_FILE)",
+                statement=self.t.statement, code=Path(self.checker[-1]).read_text(), feedback=fb),
+                f"{self.t.group}:checker_repair", 0.3))
+            if code:
+                c = self._py(f"checker_{self.stamp}_audit.py", code)
+                if self._selfcheck_checker(c)[0]:
+                    share2, _, _ = self._mutation_test(c, inputs)
+                    if share2 > share:
+                        self.checker, share, repaired = c, share2, True
+        log_event("artifact", group=self.t.group, kind="checker_audit", inputs=len(inputs), mutants=total,
+                  mutants_rejected_share=round(share, 2), repaired=repaired)
 
     def _reuse_old_checker(self):
         """Fallback: an earlier run may have produced a checker that passes the self-check."""
@@ -670,6 +793,7 @@ class TaskRunner:
                 fc.result()
             self.build_generators()
             self.reconcile_validators()
+            self.audit_checker()
             self.save_artifacts()
         todo = [sid for sid in self.wrong if sid not in self.hacked]
         with ThreadPoolExecutor(len(todo) or 1) as ex:

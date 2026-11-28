@@ -12,13 +12,15 @@
 {"ts": "2026-01-10 10:05:11", "event": "artifact", "group": "2", "kind": "validator", "attempt": 0, "accepts_samples": true}
 {"ts": "2026-01-10 10:05:13", "event": "warn", "group": "2", "msg": "author solution differs from sample (multi-answer?)"}
 {"ts": "2026-01-10 10:05:20", "event": "llm", "tag": "2:checker", "secs": 7.0, "prompt_tokens": 1600, "completion_tokens": 500}
-{"ts": "2026-01-10 10:05:21", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 0, "self_check": false}
+{"ts": "2026-01-10 10:05:21", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 0, "self_check": false, "mutants": 24, "mutants_rejected_share": 0.5}
 {"ts": "2026-01-10 10:05:28", "event": "llm", "tag": "2:checker", "secs": 6.5, "prompt_tokens": 1900, "completion_tokens": 480}
-{"ts": "2026-01-10 10:05:29", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 1, "self_check": true}
+{"ts": "2026-01-10 10:05:29", "event": "artifact", "group": "2", "kind": "checker", "unique": false, "attempt": 1, "self_check": true, "mutants": 24, "mutants_rejected_share": 0.96}
 {"ts": "2026-01-10 10:05:35", "event": "llm", "tag": "2:gen", "secs": 5.0, "prompt_tokens": 1400, "completion_tokens": 390}
 {"ts": "2026-01-10 10:05:36", "event": "artifact", "group": "2", "kind": "gen", "attempt": 0, "repair": 0, "valid_of_10": 3}
 {"ts": "2026-01-10 10:05:40", "event": "llm", "tag": "2:gen_repair", "secs": 4.0, "prompt_tokens": 1700, "completion_tokens": 350}
 {"ts": "2026-01-10 10:05:41", "event": "artifact", "group": "2", "kind": "gen", "attempt": 0, "repair": 1, "valid_of_10": 9}
+{"ts": "2026-01-10 10:05:41", "event": "llm", "tag": "2:checker_repair", "secs": 5.0, "prompt_tokens": 2100, "completion_tokens": 420}
+{"ts": "2026-01-10 10:05:41", "event": "artifact", "group": "2", "kind": "checker_audit", "inputs": 5, "mutants": 60, "mutants_rejected_share": 0.98, "repaired": true}
 {"ts": "2026-01-10 10:05:45", "event": "FOUND", "id": "1-1", "verdict": "WA", "strategy": "stress:small", "bytes": 12}
 {"ts": "2026-01-10 10:05:45", "event": "attack_done", "id": "1-1", "hacked": true, "rounds": 1, "secs": 1}
 {"ts": "2026-01-10 10:05:52", "event": "FOUND", "id": "1-2", "verdict": "RE", "strategy": "stress:edge", "bytes": 5}
