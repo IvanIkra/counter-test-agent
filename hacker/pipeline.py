@@ -244,7 +244,12 @@ class TaskRunner:
         with ThreadPoolExecutor(2) as ex:
             fp = ex.submit(self._new_validator, "primary", tries)
             fa = ex.submit(self._new_validator, "alt", 1)
-            primary, alt = fp.result(), fa.result()
+            try:
+                alt = fa.result()
+            except Exception as e:  # the alternative is optional: a model error must not discard the primary
+                log_event("build_error", group=self.t.group, step="validator_alt", error=repr(e)[:300], retry=False)
+                alt = None
+            primary = fp.result()
         if not primary and not alt:
             log_event("artifact_missing", group=self.t.group, kind="validator")
             return
@@ -763,34 +768,67 @@ class TaskRunner:
             only = set(filter(None, os.environ.get("HACK_ONLY", "").split(",")))
             if only:
                 # focused mode: e.g. HACK_ONLY=tle for solutions that can only fail by time
-                hit = any(getattr(self, name)(sid, temp) for name in ("tle_sweep", "tle", "analyze") if name in only) or \
-                    ("agent" in only and self.agent(sid, temp))
+                hit = any(self._guarded(sid, name, getattr(self, name), sid, temp)
+                          for name in ("tle_sweep", "tle", "analyze") if name in only) or \
+                    ("agent" in only and self._guarded(sid, "agent", self.agent, sid, temp))
                 rnd += 1
                 if hit:
                     break
                 continue
-            if self.cross(sid):
+            if self._guarded(sid, "cross", self.cross, sid):
                 break
-            if self.stress(sid, self.gens, 20 if rnd == 0 else 40):
+            if self._guarded(sid, "stress", self.stress, sid, self.gens, 20 if rnd == 0 else 40):
                 break
-            if self.analyze(sid, temp):
+            if self._guarded(sid, "analyze", self.analyze, sid, temp):
                 break
-            if self.targeted(sid, temp, 40):
+            if self._guarded(sid, "targeted", self.targeted, sid, temp, 40):
                 break
-            if self.tle(sid, temp):
+            if self._guarded(sid, "tle", self.tle, sid, temp):
                 break
             # The agent resends its whole dialogue every step: ~4k input tokens per call.
             # It is opt-in because the hourly input quota is shared by the whole team.
-            if os.environ.get("HACK_AGENT") == "1" and self.agent(sid, temp):
+            if os.environ.get("HACK_AGENT") == "1" and self._guarded(sid, "agent", self.agent, sid, temp):
                 break
             rnd += 1
         if sid not in self.hacked and sid in self.slowest:
             # Budget exhausted without a sure hack: offer the slowest valid input as a long shot.
             secs, inp = self.slowest[sid]
-            if not self._author_fails(sid, inp) and not self._alt_disputes(inp):
-                self.found(sid, inp, f"TL?(local {secs:.2f}s)", "slowest")
+
+            def offer():
+                if not self._author_fails(sid, inp) and not self._alt_disputes(inp):
+                    self.found(sid, inp, f"TL?(local {secs:.2f}s)", "slowest")
+            self._guarded(sid, "slowest", offer, pause=0)
         log_event("attack_done", id=sid, hacked=sid in self.hacked, rounds=rnd + 1, secs=round(time.time() - start),
                   oracle_rejects=self.oracle_rejects.get(sid, 0))
+
+    def _guarded(self, sid, name, fn, *args, pause=30):
+        """Run one strategy; an exception (model unreachable after the client's retries, or a bug, kept
+        visible by its repr) costs this round only, not the rest of the solution's budget."""
+        try:
+            return fn(*args)
+        except Exception as e:
+            log_event("strategy_error", id=sid, strategy=name, error=repr(e)[:300])
+            time.sleep(pause)
+            return False
+
+    def _build_step(self, step, fn, done, window):
+        """Run an artifact build step. If it raises (model unreachable), wait and retry until `window`
+        seconds have passed; `done()` = the step already produced enough before failing.
+        True = the step finished, False = it gave up."""
+        start = time.time()
+        while True:
+            try:
+                fn()
+                return True
+            except Exception as e:
+                if done():
+                    log_event("build_error", group=self.t.group, step=step, error=repr(e)[:300], retry=False)
+                    return True
+                retry = time.time() - start + 60 < window
+                log_event("build_error", group=self.t.group, step=step, error=repr(e)[:300], retry=retry)
+                if not retry:
+                    return False
+                time.sleep(60)
 
     def _confirmed(self, sid):
         st = config.WORK / "state.json"
@@ -857,15 +895,21 @@ class TaskRunner:
         if self.reuse and self._load_reusable():
             log_event("artifacts_reused", group=self.t.group, gens=len(self.gens), checker=bool(self.checker))
         else:
+            window = min(self.budget_s, 900)
             with ThreadPoolExecutor(3) as ex:
-                fv = ex.submit(self.build_validator)
-                fc = ex.submit(self.build_checker)
-                fv.result()
-                fc.result()
-            self.build_generators()
-            self.reconcile_validators()
-            self.audit_checker()
-            self.save_artifacts()
+                fv = ex.submit(self._build_step, "validator", self.build_validator, lambda: bool(self.validators), window)
+                fc = ex.submit(self._build_step, "checker", self.build_checker, lambda: False, window)
+                ok_v, ok_c = fv.result(), fc.result()
+            if not ok_c and not self.checker:
+                self.no_trusted_wa = True  # unknown whether answers are unique: do not trust WA without a checker
+            ok_g = self._build_step("gen", self.build_generators, lambda: bool(self.gens), window)
+            for name, step in (("validator_pair", self.reconcile_validators), ("checker_audit", self.audit_checker)):
+                try:
+                    step()
+                except Exception as e:  # optional checks: keep the artifacts that already exist
+                    log_event("build_error", group=self.t.group, step=name, error=repr(e)[:300], retry=False)
+            if ok_v and ok_c and ok_g:
+                self.save_artifacts()  # a build degraded by model errors is not saved, so a rerun rebuilds it
         todo = [sid for sid in self.wrong if sid not in self.hacked]
         with ThreadPoolExecutor(len(todo) or 1) as ex:
             list(ex.map(self.attack, todo))

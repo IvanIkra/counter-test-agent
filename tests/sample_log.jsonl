@@ -2,6 +2,7 @@
 {"ts": "2026-01-10 10:00:01", "kind": "task_error", "group": "2", "error": "RuntimeError('compile error: example')"}
 {"ts": "2026-01-10 10:04:59", "event": "machine_bench", "bench": {"cpp17": 0.5, "python3": 0.4, "python3_bigint": 0.3}, "speed_vs_ref": {"cpp17": 0.72, "python3": 0.94}}
 {"ts": "2026-01-10 10:05:00", "event": "llm", "tag": "1:validator", "secs": 4.2, "prompt_tokens": 1200, "completion_tokens": 180}
+{"ts": "2026-01-10 10:04:59", "event": "build_error", "group": "1", "step": "checker", "error": "RuntimeError('LLM failed: example')", "retry": true}
 {"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "role": "primary", "attempt": 0, "accepts_samples": true, "bounds": 2}
 {"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "role": "alt", "attempt": 0, "accepts_samples": true}
 {"ts": "2026-01-10 10:05:02", "event": "llm", "tag": "1:checker", "secs": 1.1, "prompt_tokens": 800, "completion_tokens": 3}
@@ -59,6 +60,7 @@
 {"ts": "2026-01-10 10:09:20", "event": "llm", "tag": "2-3:agent", "secs": 3.0, "prompt_tokens": 4100, "completion_tokens": 300}
 {"ts": "2026-01-10 10:09:21", "event": "agent_step", "id": "2-3", "step": 0, "tool": "try_input", "fails": false}
 {"ts": "2026-01-10 10:09:25", "event": "agent_error", "id": "2-3", "error": "RuntimeError('LLM failed: example')"}
+{"ts": "2026-01-10 10:09:26", "event": "strategy_error", "id": "2-3", "strategy": "analyze", "error": "RuntimeError('LLM failed: example')"}
 {"ts": "2026-01-10 10:09:30", "event": "strategy_miss", "id": "2-3", "strategy": "agent"}
 {"ts": "2026-01-10 10:09:40", "event": "FOUND", "id": "2-3", "verdict": "TL?(local 1.20s)", "strategy": "slowest", "bytes": 5000}
 {"ts": "2026-01-10 10:09:40", "event": "attack_done", "id": "2-3", "hacked": true, "rounds": 3, "secs": 120}
