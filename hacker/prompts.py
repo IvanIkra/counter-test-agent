@@ -57,6 +57,18 @@ PROBLEM STATEMENT:
 {statement}
 """
 
+CHECKER_FORCED = """The problem below allows SEVERAL correct outputs (or real-number answers with tolerance).
+Write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE`.
+It reads the test input and the contestant output and exits 0 if the output is a correct answer,
+1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
+compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
+Be robust to malformed output (wrong token count, non-numbers, empty output -> exit 1).
+Return one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
 ANALYZE = """Below is a problem and a WRONG solution ({language}) that fails on some valid input.
 Find the bug. Think about: off-by-one, boundaries (min/max values), overflow of 32/64-bit ints,
 special cases from the statement, wrong formula, wrong output format, uninitialized values,

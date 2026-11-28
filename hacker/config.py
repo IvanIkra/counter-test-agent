@@ -46,7 +46,10 @@ def cxx_candidates():
     for name in ("g++-15", "g++-14", "g++-13", "g++-12", "g++", "clang++"):
         path = shutil.which(name)
         if path:
-            out.append([path, "-I", str(Path(__file__).parent / "include")])
+            flags = [path, "-I", str(Path(__file__).parent / "include")]
+            if "clang" in name:
+                flags.append("-Wno-c++11-narrowing")  # gcc accepts narrowing in braces, clang does not
+            out.append(flags)
     if not out:
         raise SystemExit("No C++ compiler found")
     return out

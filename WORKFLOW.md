@@ -28,6 +28,10 @@ If you need a change in someone else's file, ask the owner.
 ## Rules
 
 - One submitter. The server allows one upload per 30 s for the whole team and 3 pending.
+- One shared model quota. All three of us use the same key, so we share the model's limit on
+  simultaneous generations (HTTP 429 `concurrency_limit`). While the main run is going, debug runs
+  use `LLM_PARALLEL=1` and only the groups being debugged.
+- Everyone downloads the problem archive from the cabinet into `tasks/` (it is not in git).
 - Never edit files in `tasks/` or hand-write `.in` files. Only the pipeline writes `work/candidates/`.
 - Every prompt or strategy change gets a line in `docs/EXPERIMENTS.md`.
 - Secrets live in `.secrets/participant.token` (git-ignored). Never paste the key into chats or code.

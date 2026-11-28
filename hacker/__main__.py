@@ -3,6 +3,7 @@
 python -m hacker fetch                       download problem list + limits (work/problems.json)
 python -m hacker run [--tasks DIR] [--groups 1,2] [--budget 900] [--no-submit]
 python -m hacker submit                      submit pending candidates once
+python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker, isolated timing)
 python -m hacker status                      show confirmed / candidates per problem
 """
 import argparse
@@ -58,6 +59,18 @@ def cmd_run(a):
         stop.set()
 
 
+def cmd_verify(a):
+    from .pipeline import TaskRunner
+    for t in tasks.load(Path(a.tasks)):
+        if a.groups and t.group not in a.groups.split(","):
+            continue
+        r = TaskRunner(t)
+        if not r.load_artifacts():
+            print(f"task {t.group}: no saved artifacts, skipped")
+            continue
+        r.verify_candidates()
+
+
 def cmd_status(a):
     st = submit.load_state()
     try:
@@ -88,6 +101,9 @@ def main():
     r.add_argument("--no-submit", action="store_true")
     sub.add_parser("submit")
     sub.add_parser("status")
+    v = sub.add_parser("verify", help="re-judge saved candidates with current code before submitting")
+    v.add_argument("--tasks", default=str(config.ROOT / "tasks"))
+    v.add_argument("--groups", default="")
     a = p.parse_args()
     if a.cmd == "fetch":
         fetch.fetch_all()
@@ -99,6 +115,8 @@ def main():
         submit.submit_batch(st)
     elif a.cmd == "status":
         cmd_status(a)
+    elif a.cmd == "verify":
+        cmd_verify(a)
 
 
 if __name__ == "__main__":
