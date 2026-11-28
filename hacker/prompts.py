@@ -124,6 +124,9 @@ WRONG SOLUTION:
 """
 
 TLE_GEN = """Below is a problem and a solution ({language}) that may be too slow (time limit {tl} s).
+The judge is about 1.5-2x faster than a typical laptop, so the input must make this solution run far
+beyond the limit: count the total work for the maximal input and push every cost the code has
+(precomputation, per-query cost, big-number arithmetic, parsing) to the maximum the constraints allow.
 Analyse its worst-case complexity and write a Python 3 program that prints ONE maximal valid input
 designed to make THIS solution as slow as possible (or blow up recursion depth / memory).
 Respect every constraint of the statement exactly (maximal sizes and values are allowed).
@@ -166,6 +169,10 @@ Work in a loop:
 3. Read the observation. If the input was invalid, fix it. If both outputs agree, refine or
    switch hypothesis. Look for: boundaries, overflow, special cases from the statement,
    output format, precision, worst-case complexity, deep recursion.
+For time-limit attacks: the judge machine is about 1.5-2x FASTER than ours, so an input only counts
+if the wrong solution runs more than 2.5x the time limit here. Use `profile` to see where the time
+goes, then grow exactly that cost (input size, number of queries, worst-case values) to the maximum
+the constraints allow.
 Always call a tool; keep your own text to one or two sentences per step. Inputs must satisfy every constraint.
 
 PROBLEM STATEMENT:

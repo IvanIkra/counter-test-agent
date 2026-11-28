@@ -21,6 +21,12 @@ TOOLS = [
         "description": "Run a Python 3 program that prints ONE test input (use for large inputs), then judge it like try_input.",
         "parameters": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}}},
     {"type": "function", "function": {
+        "name": "profile",
+        "description": "Run the WRONG solution on a Python-generated input under a profiler and return where the time goes "
+                       "(total seconds and the most expensive functions/operations). Use it to find what to make slower.",
+        "parameters": {"type": "object", "properties": {"code": {"type": "string",
+                       "description": "Python 3 program that prints ONE test input"}}, "required": ["code"]}}},
+    {"type": "function", "function": {
         "name": "stress",
         "description": "Run a Python 3 random generator (`python gen.py SEED`) for up to `count` seeds and compare the "
                        "WRONG and CORRECT solutions on each input. Returns the first failing input, or statistics.",
@@ -69,6 +75,13 @@ class Agent:
             if r.status != "OK":
                 return {"generator_error": r.status, "stderr": _clip(r.err, 500)}
             return self._judge(r.out, "agent:try_generator")
+        if name == "profile":
+            r = runner.run(g, "", 30)
+            if r.status != "OK":
+                return {"generator_error": r.status, "stderr": _clip(r.err, 500)}
+            if not self.tr.valid(r.out):
+                return {"valid": False}
+            return self._profile(r.out)
         if name == "stress":
             n = max(1, min(int(args.get("count", 200) or 200), 500))
             invalid = errors = 0
@@ -88,6 +101,23 @@ class Agent:
                     return {"wrong_solution_fails": True, "verdict": v, "seed": seed}
             return {"tests": n, "invalid_inputs": invalid, "generator_errors": errors, "wrong_solution_fails": False}
         return {"error": f"unknown tool {name}"}
+
+    def _profile(self, inp):
+        w, argv = self.tr.wrong[self.sid]
+        timed = runner.run(argv, inp, max(self.tr.t.tl_threshold * 3, 5))
+        out = {"wrong_time_s": round(timed.secs, 2), "time_limit_s": self.tr.t.tl,
+               "needed_local_time_s": round(self.tr.t.tl_threshold * 2.5, 2)}
+        if w.language.startswith("python"):
+            import tempfile
+            from . import config
+            with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
+                f.write(w.source)
+            pr = runner.run([config.PYTHON, "-m", "hacker.lineprof", f.name], inp, 120)
+            out["line_profile"] = "\n".join(l for l in pr.err.splitlines() if l.startswith(("line", "exception")))
+        if self.tr.judge(self.sid, inp):
+            self.hit = (inp, self.tr.judge(self.sid, inp), "agent:profile")
+            out["wrong_solution_fails"] = True
+        return out
 
     def run(self):
         w, _ = self.tr.wrong[self.sid]
