@@ -8,6 +8,7 @@ python -m hacker watch                       keep submitting new candidates ever
 python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker, isolated timing)
 python -m hacker status                      show confirmed / candidates per problem
 python -m hacker passport [--archive]        provenance of every confirmed hack -> docs/HACKS.md
+python -m hacker report [--log P] [--state P] [--out F]   per-strategy tables for the defense
 """
 import argparse
 import threading
@@ -138,6 +139,10 @@ def main():
     ps.add_argument("--modes", default="small,edge,medium")
     pp = sub.add_parser("passport", help="provenance of every confirmed hack -> docs/HACKS.md")
     pp.add_argument("--archive", action="store_true", help="also build work/evidence.zip")
+    rp = sub.add_parser("report", help="per-strategy tables (hacks, tokens, time) from the event log")
+    rp.add_argument("--log", default=str(config.WORK / "log.jsonl"))
+    rp.add_argument("--state", default=str(config.WORK / "state.json"))
+    rp.add_argument("--out", default="", help="write Markdown to this file instead of stdout")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")
@@ -158,6 +163,9 @@ def main():
     elif a.cmd == "passport":
         from . import passport
         passport.main(a.archive)
+    elif a.cmd == "report":
+        from . import report
+        report.run(a.log, a.state, a.out)
     elif a.cmd == "watch":
         submit.loop(threading.Event())
     elif a.cmd == "status":
