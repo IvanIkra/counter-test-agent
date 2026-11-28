@@ -8,7 +8,9 @@ All LLM calls go to the contest-provided `Qwen/Qwen3-Coder-Next` (OpenAI-compati
 
 ## Requirements
 
-- Python 3.10+ (standard library only, no packages to install)
+- Python 3.11+ (standard library only, no packages to install). Some solutions call
+  `sys.set_int_max_str_digits`, which older versions lack: the macOS system `python3` (3.9) fails
+  on them. Point `HACK_PYTHON` at a newer interpreter if `python3` is older.
 - A C++17 compiler (`g++` or `clang++`; a `<bits/stdc++.h>` shim is included for clang)
 
 ## Setup
@@ -18,7 +20,8 @@ mkdir -p .secrets && printf '%s' "<team key>" > .secrets/participant.token
 python3 -m hacker fetch              # problem list and limits -> work/problems.json
 ```
 
-Put the problem archive into `tasks/`:
+Put the problem archive into `tasks/` (the archive has the problem folders at its root:
+`unzip problems.zip -d tasks`):
 
 ```
 tasks/<g>/statement.md
