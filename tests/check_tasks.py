@@ -2,7 +2,7 @@
 
 No model or contest server calls. Standard library only:
     python3 tests/check_tasks.py                 # tasks/ of the repo
-    python3 tests/check_tasks.py --tasks DIR     # e.g. tests/fixtures/tasks (made-up problem, used by CI)
+    python3 tests/check_tasks.py --tasks DIR     # e.g. tests/fixtures/problems (made-up problem, used by CI)
 Exit code 1 if a solution does not compile or crashes, or the author's solution disagrees with a
 sample on a problem whose statement does not allow several answers.
 """

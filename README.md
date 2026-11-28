@@ -32,7 +32,7 @@ tasks/<g>/<g>-<k>.(py|cpp)
 python3 -m py_compile hacker/*.py
 python3 -m hacker --help
 python3 tests/check_tasks.py                              # compile all solutions in tasks/, run them on the samples
-python3 tests/check_tasks.py --tasks tests/fixtures/tasks # same on a made-up problem, without the archive
+python3 tests/check_tasks.py --tasks tests/fixtures/problems # same on a made-up problem, without the archive
 ```
 
 `check_tasks.py` prints one line per solution with the result on each sample (`ok`, `diff`, `RE`,

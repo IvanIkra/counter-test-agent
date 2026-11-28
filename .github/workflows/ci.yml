@@ -27,4 +27,4 @@ jobs:
           python tests/test_report.py
           python -m hacker report --log tests/sample_log.jsonl --state none
       - name: Solutions compile and run on samples (made-up task)
-        run: python tests/check_tasks.py --tasks tests/fixtures/tasks
+        run: python tests/check_tasks.py --tasks tests/fixtures/problems
