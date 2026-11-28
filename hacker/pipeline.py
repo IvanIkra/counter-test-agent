@@ -50,7 +50,7 @@ def input_size_limit(statement):
 
 def tl_distrust():
     """Solutions whose TL candidates the judge already rejected: the judge is faster than our
-    machine for them, so only a hard timeout (2.5x the limit) counts from now on."""
+    machine for them, so from now on only inputs running over 2x the limit count."""
     f = config.WORK / "tl_distrust.json"
     return set(json.loads(f.read_text())) if f.exists() else set()
 
@@ -241,7 +241,8 @@ class TaskRunner:
             # Timing under parallel load is noisy: re-time this input alone.
             with _timing_lock:
                 r = runner.run(argv, inp, timeout=max(thr * 2.5, 3))
-            if r.status == "TL" or (r.secs > thr * 1.15 and sid not in tl_distrust()):
+            need = thr * 2.0 if sid in tl_distrust() else thr * 1.15
+            if r.status == "TL" or r.secs > need:
                 return f"TL({r.secs:.2f}s)"
             # The judge machine is usually slower than a laptop: remember the slowest valid input.
             if r.secs > thr * 0.4 and r.secs > self.slowest.get(sid, (0, ""))[0]:
