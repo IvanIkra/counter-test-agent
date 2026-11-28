@@ -3,10 +3,10 @@
 Grading: 50% metric on closed problems, 20% architecture, 20% hack ideas, experiments and error
 analysis, 10% talk. Time per slide is a target; total 6:30 leaves 30 s of slack.
 
-**Number sources.** Every number below is tagged: [E] = `docs/EXPERIMENTS.md`, [R] = report
-(`python3 -m hacker report`), [P] = hack passport `docs/HACKS.md`. Before the talk, rerun the report
-on the operator's real log (`work-share.zip`, #5) and the final-day rehearsal (#3); replace every
-[P] number with the [R] one and check that they agree. Numbers marked TODO are not available yet.
+**Number sources.** Every number below is tagged: [E] = `docs/EXPERIMENTS.md`, [R] = report on the
+online-stage log, `docs/REPORT.md` (`python3 -m hacker report`). The report's strategy attribution
+agrees with the hack passport `docs/HACKS.md` for all 50 hacks. Rerun the report after the
+final-day rehearsal (#3); numbers marked TODO are not available yet.
 
 ---
 
@@ -49,21 +49,26 @@ submitter (ZIP, verdict polling) ── rejection ──> back to the search
 
 ## 3. Strategies and their share of hacks (1:00)
 
-Table from the report (`## Hacks per strategy` + `## Model cost per strategy`). Online stage [P]:
+From `docs/REPORT.md` [R] (hacks = first confirmed hack per solution; tokens = input + output):
 
-| Strategy | Hacks | Model cost |
-|---|---|---|
-| `stress` (random generators vs author) | 37 | 0 tokens per run (generators are shared artifacts) |
-| `targeted` (bug-biased generator) | 5 | TODO [R] |
-| `tle` (worst-case generator) | 2 | TODO [R] |
-| `cross` (inputs found for sibling solutions) | 2 | 0 tokens |
-| `analyze` (Qwen reads the code, proposes inputs) | 2 | TODO [R] |
-| `slowest` (fallback) | 1 | 0 tokens |
-| `tle_sweep` (parameter grid, timed) | 1 | TODO [R] |
+| Strategy | Hacks | Model calls | Tokens per hack |
+|---|---|---|---|
+| `stress` (random generators vs author) | 37 (74%) | 0 | 0 |
+| `targeted` (bug-biased generator) | 5 (10%) | 136 | 96,693 |
+| `tle` (worst-case generator) | 2 | 143 | 285,565 |
+| `cross` (inputs found for sibling solutions) | 2 | 0 | 0 |
+| `analyze` (Qwen reads the code, proposes inputs) | 2 | 142 | 191,178 |
+| `slowest` (fallback) | 1 | 0 | 0 |
+| `tle_sweep` (parameter grid, timed) | 1 | 9 | 21,825 |
+| `agent` (tool-calling loop) | 0 | 144 | - (25% of all tokens) |
+| shared artifacts (validator, checker, generators) | - | 157 | 13% of all tokens |
 
-- Message: cheap strategies take most hacks; model-heavy ones are for the last few
-  solutions, and that is where the tokens go (per-hack cost column from [R]).
-- Total: 50/50 confirmed, 731 model calls, 1,444,701 input + 898,234 output tokens [P].
+- Message: 39 of 50 hacks (stress + cross) cost no per-solution tokens; the shared generators
+  that stress runs on are 13% of the tokens. Model-heavy strategies take the last few solutions.
+- The agent used 25% of the tokens and found nothing: that is why it is opt-in [R].
+- Median search time per hacked solution 2 s, max 1200 s [R].
+- Total: 50/50 confirmed, 731 model calls, 1,444,701 input + 898,234 output tokens,
+  232 quota waits [R].
 
 ## 4. Experiments (2:20): hypothesis -> change -> result
 
@@ -72,9 +77,11 @@ Pick five rows of `docs/EXPERIMENTS.md`, one sentence each:
 1. **Token quota.** Most output tokens were reasoning we threw away. Code-first answers,
    at most 5 lines of analysis, `max_tokens` 2000: average output per call `tle` 3326 -> 1392
    (-58%), `targeted` 2365 -> 1475 (-38%), agent step 814 -> 468 [E].
-2. **Feedback repair.** Broken artifacts get their failure message back. Task 7 generator fixed,
-   three more solutions hacked by plain stress; task 3 checker passed on the 2nd attempt;
-   44/50 confirmed [E].
+2. **Feedback repair - an honest result.** Broken artifacts get their failure message back.
+   Checkers benefited (task 3 checker passed on the 2nd attempt [E]). For generators the log
+   shows 2 repair attempts and 0 passed [R]; task 7 was unblocked by a freshly generated
+   generator (10/10 valid), after which 7-1, 7-3, 7-5 fell to plain stress. Lesson: check a
+   claim in the log, not in the run output.
 3. **testlib-style checker.** For "any optimal answer" problems Qwen had to re-solve the problem.
    Now `checker IN OUT ANS` reads the optimum from the author's answer: task 3 checker passed on the
    1st attempt (0 of 9 before); 3-3, 3-4, 3-5 hacked within minutes, 48/50 [E].
@@ -94,6 +101,7 @@ Error analysis (one line each): validators that add story-implied constraints hi
 - TL verdicts are approximate: the local machine is faster than the judge.
 - Checker quality bounds WA verdicts on multi-answer problems; without a checker only TL/RE count.
 - The tool-using agent costs ~4k input tokens per step, so it is opt-in.
+- Checker self-check is the weakest artifact: 6 of 27 checker attempts passed [R].
 - Final-day rehearsal numbers (#3): TODO - hacks and tokens within the final's time limit.
 - Next: TODO after the rehearsal.
 
