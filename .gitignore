@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 tasks/
 problems.zip
+.DS_Store
+client.py
