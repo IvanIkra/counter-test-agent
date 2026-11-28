@@ -355,6 +355,37 @@ class TaskRunner:
         log_event("strategy_miss", id=sid, strategy="tle", gen_status=r.status)
         return False
 
+    def tle_sweep(self, sid, temperature):
+        """Empirical worst case: Qwen writes a generator parameterised by (count, size) fractions,
+        the harness sweeps a grid, times the wrong solution and keeps the slowest valid input."""
+        w, argv = self.wrong[sid]
+        code = llm.last_python(ask(prompts.TLE_PARAM.format(statement=self.t.statement, language=w.language,
+                                                            source=w.source), f"{sid}:tle_sweep", temperature))
+        if not code:
+            log_event("strategy_miss", id=sid, strategy="tle_sweep", gen_status="no code in answer")
+            return False
+        g = self._py(f"sweep_{sid}_{self.stamp}.py", code)
+        grid = [(c, z) for c in (1.0, 0.5, 0.1, 0.01) for z in (1.0, 0.3, 0.05, 0.0)]
+        best = (0.0, None, None)
+        thr = self.t.tl_threshold
+        for c, z in grid:
+            r = runner.run(g, "", 30, args=[str(c), str(z)])
+            if r.status != "OK" or not self.valid(r.out):
+                continue
+            with _timing_lock:
+                t = runner.run(argv, r.out, timeout=max(thr * 3, 5))
+            secs = t.secs if t.status != "TL" else thr * 3
+            log_event("sweep_point", id=sid, count=c, size=z, secs=round(secs, 2), bytes=len(r.out))
+            if secs > best[0]:
+                best = (secs, r.out, (c, z))
+        if best[1] is not None:
+            v = self.judge(sid, best[1])
+            if v:
+                self.found(sid, best[1], v, f"tle_sweep:{best[2]}")
+                return True
+        log_event("strategy_miss", id=sid, strategy="tle_sweep", best_secs=round(best[0], 2), best_point=best[2])
+        return False
+
     def agent(self, sid, temperature):
         from .agent import Agent
         try:
@@ -396,7 +427,7 @@ class TaskRunner:
             only = set(filter(None, os.environ.get("HACK_ONLY", "").split(",")))
             if only:
                 # focused mode: e.g. HACK_ONLY=tle for solutions that can only fail by time
-                hit = any(getattr(self, name)(sid, temp) for name in ("tle", "analyze") if name in only) or \
+                hit = any(getattr(self, name)(sid, temp) for name in ("tle_sweep", "tle", "analyze") if name in only) or \
                     ("agent" in only and self.agent(sid, temp))
                 rnd += 1
                 if hit:

@@ -188,3 +188,23 @@ WRONG SOLUTION:
 {source}
 ```
 """
+
+TLE_PARAM = """Write a Python 3 test generator for the problem below with usage:
+    python gen.py COUNT_FRACTION SIZE_FRACTION
+Both arguments are floats in [0, 1].
+- COUNT_FRACTION scales the NUMBER of elements / queries / lines: 1.0 = the maximum the constraints allow.
+- SIZE_FRACTION scales the MAGNITUDE / LENGTH of each value: 1.0 = maximal values / longest numbers or strings.
+If the statement limits the total input size (bytes / total length), the output must ALWAYS respect it:
+when both fractions are high, reduce the count so the input fits.
+Fill values in a way that is hard for the solution below (e.g. values that hit its slow paths),
+but every input must satisfy all constraints. Print ONE test.
+START your answer with ONE ```python code block, then at most 2 lines of text.
+
+PROBLEM STATEMENT:
+{statement}
+
+SOLUTION TO SLOW DOWN ({language}):
+```
+{source}
+```
+"""
