@@ -141,7 +141,7 @@ class TaskRunner:
                 if r.status == "OK" and r.out.strip() and self.valid(r.out):
                     okc += 1
             log_event("artifact", group=self.t.group, kind="gen", attempt=i, valid_of_10=okc)
-            if okc >= 5:
+            if okc >= 2:  # invalid outputs are filtered later by the validator anyway
                 self.gens.append(g)
 
     # ---------- judging ----------

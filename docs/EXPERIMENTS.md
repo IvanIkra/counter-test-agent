@@ -5,4 +5,7 @@ One entry per change: hypothesis -> change -> result (hacks before/after, time).
 | Time | Hypothesis | Change | Result |
 |------|------------|--------|--------|
 | Sat 13:48 | Random stress vs author solution catches most WA bugs | Baseline pipeline (validator, generators, stress, analyze, targeted, tle) | Task 2: 4/5 in about 1 min, all confirmed by the judge. 2-5 survived (TLE only, local machine faster than judge) |
-| Sat 13:55 | The judge is slower than the laptop, so near-limit inputs still TLE | Keep the slowest valid input and submit it as a fallback | pending |
+| Sat 13:55 | The judge is slower than the laptop, so near-limit inputs still TLE | Keep the slowest valid input and submit it as a fallback | After TL of task 2 was lowered to 1.5 s, 2-5 is found as TL directly |
+| Sat 13:58 | Qwen misjudges answer uniqueness (said UNIQUE for "any table") | Regex on "выведите любую/any" + author-vs-sample mismatch forces a checker; checker must accept the author output | Task 7: 5 false WA removed; 7-2, 7-4 found with checker. Task 3: checker failed self-check 3x, only TL/RE trusted there |
+| Sat 14:00 | Timing under 50 parallel processes is noisy | Re-time slow inputs alone under a global lock | 9-3 "TL 3.48 s" dropped (fits alone) |
+| Sat 14:10 | Generators for "valid answer exists" inputs are mostly invalid (2/10 for task 7) | Prompt: build input constructively; accept generators with >= 2/10 valid | pending |

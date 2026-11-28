@@ -35,7 +35,10 @@ Usage: python gen.py SEED MODE
          "edge"  -> inputs built around boundaries: minimal values, maximal values from the constraints,
                     equal elements, zeros/ones, degenerate structures, values near 2^31 / 2^63 if allowed;
          "medium"-> moderate sizes (up to ~200 elements) with random values over the full allowed range.
-Every generated input MUST satisfy all constraints of the statement exactly.
+Every generated input MUST satisfy all constraints of the statement exactly. If the statement
+guarantees a property that random data rarely has (e.g. "a valid answer exists", a tree, a valid
+tournament table), build the input constructively: generate a random underlying object first,
+then derive the input from it.
 Print one test to stdout. Return only one ```python code block.
 
 PROBLEM STATEMENT:
