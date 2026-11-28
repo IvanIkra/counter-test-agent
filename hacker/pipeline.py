@@ -109,20 +109,27 @@ def tl_distrust():
     return set(json.loads(f.read_text())) if f.exists() else set()
 
 
-_speed = None
+_speed = None  # (factors on the reference machine, benchmark of this machine)
 
 
 def judge_speed(language):
-    """How many times slower the judge runs `language` than this machine (hacker/tlcal.py).
-    A local time above threshold * 1.15 / speed counts as TL."""
+    """How many times slower the judge runs `language` than THIS machine (hacker/tlcal.py).
+    A local time above threshold * 1.15 / speed counts as TL. The factor is stored for the reference
+    machine and rescaled by a short benchmark of this one, measured once per process."""
     global _speed
-    if _speed is None:
-        from .tlcal import DEFAULT_SPEED
-        f = config.WORK / "tl_calibration.json"
-        _speed = dict(DEFAULT_SPEED)
-        if f.exists():
-            _speed.update(json.loads(f.read_text()))
-    return float(_speed.get(language, 1.0))
+    from . import tlcal
+    with _timing_lock:
+        if _speed is None:
+            f = config.WORK / "tl_calibration.json"
+            ref = dict(tlcal.DEFAULT_SPEED)
+            if f.exists():
+                ref.update(json.loads(f.read_text()))
+            bench = tlcal.measure()
+            tlcal.log_bench(bench)
+            _speed = (ref, bench)
+    ref, bench = _speed
+    key = "cpp17" if language.startswith("cpp") else language
+    return float(ref.get(key, 1.0)) * tlcal.machine_speed(bench, language)
 
 
 def ask(prompt, tag, temperature=0.4, max_tokens=MAX_OUT):

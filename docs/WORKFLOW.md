@@ -59,4 +59,6 @@ Two roles. Each role owns its files; ask the owner before changing someone else'
 2. `python3 -m hacker fetch` (limits), then `python3 -m hacker run --no-submit` and `python3 -m hacker watch`.
 3. Watch `status`; tune budgets and rerun survivors, never tests.
 4. After the first TL verdicts, `python3 -m hacker tlcal` re-estimates the judge speed per language
-   (`work/tl_calibration.json`); without it the factors from the online stage are used.
+   (`work/tl_calibration.json`); without it the factors from the online stage are used. Factors are
+   rescaled to the machine automatically (benchmark at the start of `run`); a `warn` in the log means
+   the machine is much slower than the reference (check power mode, close heavy apps).

@@ -74,6 +74,7 @@ One JSON object per line, appended by `hacker/log.py:log_event`:
 | `verify_drop` | `id`, `old` | `hacker verify`: a stored candidate no longer fails (for example noisy TL) and was moved to `work/discarded/`. |
 | `task_error` | `group`, `error` | The run for one problem crashed (for example a compile error). |
 | `info` | `msg` | Free-form progress message. |
+| `machine_bench` | `bench`, `speed_vs_ref` | Start of `run` / `stress` / `verify` and `tlcal`: benchmark seconds of this machine per key (`cpp17`, `python3`, `python3_bigint`) and its speed vs the TL reference machine per language (> 1 = faster). TL factors and the local times of later FOUND records are rescaled by it. |
 
 ### Submissions
 

@@ -20,7 +20,14 @@ from . import config, fetch, submit, tasks
 from .log import log_event
 
 
+def _bench_machine():
+    """Measure this machine against the TL reference before parallel work starts (quiet machine)."""
+    from .pipeline import judge_speed
+    judge_speed("cpp17")
+
+
 def cmd_run(a):
+    _bench_machine()
     all_tasks = tasks.load(Path(a.tasks))
     if a.groups:
         want = set(a.groups.split(","))
@@ -66,6 +73,7 @@ def cmd_run(a):
 
 def cmd_verify(a):
     from .pipeline import TaskRunner
+    _bench_machine()
     for t in tasks.load(Path(a.tasks)):
         if a.groups and t.group not in a.groups.split(","):
             continue
@@ -79,6 +87,7 @@ def cmd_verify(a):
 def cmd_stress(a):
     """Zero-token parallel stress with saved generators: many workers per surviving solution."""
     from .pipeline import TaskRunner
+    _bench_machine()
     st = submit.load_state()
     for t in tasks.load(Path(a.tasks)):
         if a.groups and t.group not in a.groups.split(","):
