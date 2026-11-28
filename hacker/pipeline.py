@@ -13,6 +13,7 @@ For each task:
      It is saved to work/candidates/<id>.in for the submitter.
 """
 import json
+import os
 import random
 import re
 import tempfile
@@ -333,7 +334,9 @@ class TaskRunner:
                 break
             if self.tle(sid, temp):
                 break
-            if self.agent(sid, temp):
+            # The agent resends its whole dialogue every step: ~4k input tokens per call.
+            # It is opt-in because the hourly input quota is shared by the whole team.
+            if os.environ.get("HACK_AGENT") == "1" and self.agent(sid, temp):
                 break
             rnd += 1
         if sid not in self.hacked and sid in self.slowest:
