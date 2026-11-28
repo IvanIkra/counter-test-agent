@@ -1,5 +1,8 @@
 # Defense: outline and speaker notes (5-7 min)
 
+Prepared for the defense at the final, which the team did not reach (maximum score, lost on the
+tie-break). Kept as a summary of the project; the numbers are final.
+
 Grading: 50% metric on closed problems, 20% architecture, 20% hack ideas, experiments and error
 analysis, 10% talk. Time per slide is a target; total 6:30 leaves 30 s of slack.
 
@@ -9,8 +12,7 @@ analysis, built on the hack passport `docs/HACKS.md`), [T] = `tests/bench/README
 strategy attribution agrees with the passport for all 50 hacks. Token counts differ by definition:
 [B] counts per-solution tokens spent **up to each hack** (1.65M), [R] counts all per-solution tokens
 of the stage, including work after a hack and on rejected candidates (about 2.04M); say which one is
-on the slide. Rerun the report after the final-day rehearsal (#3); numbers marked TODO are not
-available yet.
+on the slide.
 
 ---
 
@@ -124,13 +126,12 @@ Pick five rows of `docs/EXPERIMENTS.md`, one sentence each:
 - Checker quality bounds WA verdicts on multi-answer problems; without a checker only TL/RE count.
 - The tool-using agent costs ~4k input tokens per step, so it is opt-in.
 - Checker self-check is the weakest artifact: 6 of 27 checker attempts passed [R].
-- Final-day rehearsal numbers (#3): TODO - hacks and tokens within the final's time limit.
-- **Next, already built: measuring on unseen problems.** The 10 online problems are solved, so
+- **Built after the stage: measuring on unseen problems.** The 10 online problems are solved, so
   tuning on them overfits [E]. Held-out benchmark `tests/bench/`: 6 made-up problems, 19 wrong
   solutions covering every bug class above, 3 of them marked hard for random tests [T].
   `uv run python -m hacker bench` scores a run with the reference validators and checkers, so a lax
-  system validator shows up as an error, not a hack. Baseline score: TODO (operator's run).
-- **Next, built and waiting for that measurement** [E]: validator self-checks (explicit bounds
+  system validator shows up as an error, not a hack. No baseline score: the model API closed after the stage.
+- **Built after the stage, never measured** [E]: validator self-checks (explicit bounds
   from the statement via `hacker/probes.py`, the author solution as an oracle, two independent
   validators), and a checker self-check that must reject at least 75% of mutated author outputs.
 
@@ -140,10 +141,3 @@ Pick five rows of `docs/EXPERIMENTS.md`, one sentence each:
 - Point to the repo: `README.md`, `docs/EXPERIMENTS.md`, `docs/BUGS.md`, `docs/HACKS.md`,
   `docs/REPORT.md`, `tests/bench/`.
 
----
-
-## Rehearsal log
-
-| Date | Duration | Notes |
-|---|---|---|
-| TODO | | |

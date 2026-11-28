@@ -55,6 +55,9 @@ Two roles. Each role owns its files; ask the owner before changing someone else'
 
 ## Final day (closed problems, limited time)
 
+Planned, not used: the team did not qualify for the final.
+
+
 1. Put the new archive into `tasks/` (same layout as the online stage).
    Run every command below through `uv run` (e.g. `uv run python -m hacker fetch`): the pinned Python
    also runs the Python solutions, which keeps local timings comparable.

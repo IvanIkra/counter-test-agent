@@ -9,6 +9,10 @@ Built in one day by team ¿lasos for the Hack Contest of the HSE Faculty of Comp
 Avito (November 2026). All model calls go to the contest-provided `Qwen/Qwen3-Coder-Next`
 (OpenAI-compatible API).
 
+**Status: finished.** The team reached the maximum score on the online stage but missed the
+final on the tie-break, so the project is closed. Work done after the stage is kept and marked as
+not measured.
+
 **Qwen writes the tools, the harness proves the hack.** The model never decides that a test works:
 an input counts only after a validator accepts it and the wrong solution actually fails against the
 author's solution or a checker.
@@ -44,7 +48,7 @@ What produced the 50/50:
   ([`docs/LOG_FORMAT.md`](docs/LOG_FORMAT.md)), and `report` turns it into per-strategy hacks,
   tokens and time.
 
-Added after the online stage, for the final (checked offline only, see the next paragraph):
+Added after the online stage (checked offline only, see the next paragraph):
 
 - Two validators written independently; inputs they disagree on are settled by the author solution,
   then by a Qwen arbiter that must quote an explicit constraint. An input on which the author
@@ -54,12 +58,14 @@ Added after the online stage, for the final (checked offline only, see the next 
   off).
 - The judge/local speed factor is calibrated per language from TL verdicts (`tlcal`) and kept in
   reference-machine units through a short benchmark; Python is pinned with uv.
+- Model outages: artifact builds wait and retry while the model is unreachable, and a failing
+  strategy costs one round instead of the whole solution.
 - A held-out benchmark of six made-up problems ([`tests/bench/`](tests/bench/README.md)) is scored
   with reference validators and checkers, so harness changes can be measured on problems the
   system was not tuned on.
 
-The model API closed when the online stage ended, so none of these has been measured in a real run
-yet, and the benchmark has no baseline score. They are covered by unit tests, offline replays with a
+The model API closed when the online stage ended, so none of these was ever measured in a real
+run, and the benchmark has no baseline score. They are covered by unit tests, offline replays with a
 stubbed model and CI (compile, smoke and unit tests on Python 3.14 and 3.11).
 
 ## What we learned

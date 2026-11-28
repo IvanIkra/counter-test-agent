@@ -55,4 +55,4 @@ comparison of the wrong solutions with the author's. No input data of the contes
   most hard cases were solved by better harness tools around the model, not by better prompts
   for finding the bug.
 - **Quota.** The agent strategy resends the whole dialogue each step and dominates the hourly
-  input quota; on the final it stays off unless the stress-based strategies stall.
+  input quota; it stays off by default.

@@ -1,6 +1,6 @@
 # Held-out benchmark
 
-Made-up problems the system has never seen, for measuring harness changes before the final
+Made-up problems the system has never seen, for measuring harness changes
 (the 10 online problems are already 50/50, so tuning on them overfits). Same layout as the
 contest archive, so `uv run python -m hacker run --tasks tests/bench --no-submit` works; group ids start
 at 101 to avoid clashes with contest ids.
