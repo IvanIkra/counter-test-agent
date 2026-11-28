@@ -355,29 +355,54 @@ class TaskRunner:
         log_event("strategy_miss", id=sid, strategy="tle", gen_status=r.status)
         return False
 
-    def tle_sweep(self, sid, temperature):
-        """Empirical worst case: Qwen writes a generator parameterised by (count, size) fractions,
-        the harness sweeps a grid, times the wrong solution and keeps the slowest valid input."""
-        w, argv = self.wrong[sid]
-        code = llm.last_python(ask(prompts.TLE_PARAM.format(statement=self.t.statement, language=w.language,
-                                                            source=w.source), f"{sid}:tle_sweep", temperature))
-        if not code:
-            log_event("strategy_miss", id=sid, strategy="tle_sweep", gen_status="no code in answer")
-            return False
-        g = self._py(f"sweep_{sid}_{self.stamp}.py", code)
-        grid = [(c, z) for c in (1.0, 0.5, 0.1, 0.01) for z in (1.0, 0.3, 0.05, 0.0)]
-        best = (0.0, None, None)
+    def _sweep(self, sid, g):
+        _, argv = self.wrong[sid]
         thr = self.t.tl_threshold
-        for c, z in grid:
+        best, biggest = (0.0, None, None), 0
+        for c, z in [(c, z) for c in (1.0, 0.5, 0.1, 0.01) for z in (1.0, 0.3, 0.05, 0.0)]:
             r = runner.run(g, "", 30, args=[str(c), str(z)])
             if r.status != "OK" or not self.valid(r.out):
                 continue
+            biggest = max(biggest, len(r.out.encode()))
             with _timing_lock:
                 t = runner.run(argv, r.out, timeout=max(thr * 3, 5))
             secs = t.secs if t.status != "TL" else thr * 3
             log_event("sweep_point", id=sid, count=c, size=z, secs=round(secs, 2), bytes=len(r.out))
             if secs > best[0]:
                 best = (secs, r.out, (c, z))
+        return best, biggest
+
+    def tle_sweep(self, sid, temperature, repairs=2):
+        """Empirical worst case: Qwen writes a generator parameterised by (count, size) fractions,
+        the harness sweeps a grid, times the wrong solution and keeps the slowest valid input.
+        If COUNT_FRACTION=1 does not come close to the input-size limit, Qwen gets that feedback."""
+        w, _ = self.wrong[sid]
+        code = llm.last_python(ask(prompts.TLE_PARAM.format(statement=self.t.statement, language=w.language,
+                                                            source=w.source), f"{sid}:tle_sweep", temperature))
+        best = (0.0, None, None)
+        for rep in range(repairs + 1):
+            if not code:
+                log_event("strategy_miss", id=sid, strategy="tle_sweep", gen_status="no code in answer")
+                return False
+            g = self._py(f"sweep_{sid}_{self.stamp}_{rep}.py", code)
+            cur, biggest = self._sweep(sid, g)
+            if cur[0] > best[0]:
+                best = cur
+            if best[1] is not None and self.judge(sid, best[1]):
+                break
+            if rep == repairs:
+                break
+            if self.max_bytes and biggest < 0.5 * self.max_bytes:
+                fb = (f"With COUNT_FRACTION=1 the largest input you produced has only {biggest} bytes, but the "
+                      f"statement allows up to {self.max_bytes} bytes. COUNT_FRACTION=1 must produce as many "
+                      f"elements/queries as fit into the limit (e.g. with SIZE_FRACTION=0 use the shortest values "
+                      f"and fill the whole size limit).")
+            else:
+                fb = f"The slowest input ran {best[0]:.2f}s; the target is {self.t.tl_threshold * 2.5:.1f}s. Make it heavier."
+            code = llm.last_python(ask(prompts.REPAIR.format(what="parameterised worst-case generator "
+                                                                  "(usage: python gen.py COUNT_FRACTION SIZE_FRACTION)",
+                                                             statement=self.t.statement, code=code, feedback=fb),
+                                       f"{sid}:tle_sweep_repair", 0.3))
         if best[1] is not None:
             v = self.judge(sid, best[1])
             if v:
