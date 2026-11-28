@@ -2,7 +2,7 @@
 {"ts": "2026-01-10 10:00:01", "kind": "task_error", "group": "2", "error": "RuntimeError('compile error: example')"}
 {"ts": "2026-01-10 10:04:59", "event": "machine_bench", "bench": {"cpp17": 0.5, "python3": 0.4, "python3_bigint": 0.3}, "speed_vs_ref": {"cpp17": 0.72, "python3": 0.94}}
 {"ts": "2026-01-10 10:05:00", "event": "llm", "tag": "1:validator", "secs": 4.2, "prompt_tokens": 1200, "completion_tokens": 180}
-{"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "role": "primary", "attempt": 0, "accepts_samples": true}
+{"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "role": "primary", "attempt": 0, "accepts_samples": true, "bounds": 2}
 {"ts": "2026-01-10 10:05:00", "event": "artifact", "group": "1", "kind": "validator", "role": "alt", "attempt": 0, "accepts_samples": true}
 {"ts": "2026-01-10 10:05:02", "event": "llm", "tag": "1:checker", "secs": 1.1, "prompt_tokens": 800, "completion_tokens": 3}
 {"ts": "2026-01-10 10:05:02", "event": "artifact", "group": "1", "kind": "checker", "unique": true}

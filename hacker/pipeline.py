@@ -43,6 +43,51 @@ except ImportError:
     mutate_output = None
 
 
+try:
+    from .probes import extract_bounds
+except ImportError:
+    extract_bounds = None
+
+_INPUT_HEAD = re.compile(r"^#+\s*(?:input|входные\s+данные|формат\s+входных\s+данных|формат\s+ввода)\b.*$", re.I | re.M)
+
+
+def _input_section(statement):
+    """Text under the input-format heading up to the next heading; the whole statement if there is none."""
+    m = _INPUT_HEAD.search(statement)
+    if not m:
+        return statement
+    nxt = re.search(r"^#+\s", statement[m.end():], re.M)
+    return statement[m.end():m.end() + nxt.start()] if nxt else statement[m.end():]
+
+
+def bounds_hint(statement):
+    """(prompt text, number of bounds) for the validator prompt; ("", 0) when off or nothing was found.
+    Only names that occur in the input section are listed: a bound on the answer is not an input bound."""
+    if not config.BOUNDS or extract_bounds is None:
+        return "", 0
+    try:
+        bounds = extract_bounds(statement)
+    except Exception:  # a parser bug must not stop the pipeline
+        return "", 0
+    sec = _input_section(statement)
+    lines = []
+    for name, (lo, hi) in bounds.items():
+        if lo is None and hi is None:
+            continue
+        base = re.escape(name.split("_")[0])
+        if not re.search(r"(?<![A-Za-z\\])" + base + r"(?![A-Za-z])", sec):
+            continue
+        if lo is not None and hi is not None:
+            lines.append(f"- {lo} <= {name} <= {hi}")
+        elif lo is not None:
+            lines.append(f"- {name} >= {lo}")
+        else:
+            lines.append(f"- {name} <= {hi}")
+    if not lines:
+        return "", 0
+    return prompts.BOUNDS_HINT.format(lines="\n".join(lines)), len(lines)
+
+
 def _mutate_output(out, seed=0, n=20):
     """Up to n distinct outputs that differ from `out`: one number +-1 / 0 / -1 / large, two lines
     swapped, last line dropped, a line duplicated, last token dropped. Deterministic for a seed."""
@@ -177,14 +222,16 @@ class TaskRunner:
 
     def _new_validator(self, role, tries):
         base = 0.2 if role == "primary" else 0.6
+        hint, nbounds = bounds_hint(self.t.statement)
         for i in range(tries):
-            code = llm.last_python(ask(prompts.VALIDATOR.format(statement=self.t.statement), f"{self.t.group}:validator",
-                                       min(base + 0.3 * i, 1.0)))
+            code = llm.last_python(ask(prompts.VALIDATOR.format(statement=self.t.statement, bounds=hint),
+                                       f"{self.t.group}:validator", min(base + 0.3 * i, 1.0)))
             if not code:
                 continue
             v = self._py(f"validator_{self.stamp}_{role}_{i}.py", code)
             ok = all(runner.run(v, s_in, 10).status == "OK" for s_in, _ in self.samples)
-            log_event("artifact", group=self.t.group, kind="validator", role=role, attempt=i, accepts_samples=ok)
+            log_event("artifact", group=self.t.group, kind="validator", role=role, attempt=i, accepts_samples=ok,
+                      bounds=nbounds)
             if ok:
                 return v
         return None

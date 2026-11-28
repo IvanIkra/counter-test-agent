@@ -82,7 +82,8 @@ uv run python -m hacker tlcal                  # judge vs local speed per langua
 
 Environment overrides: `HACK_SERVER`, `LLM_BASE`, `LLM_MODEL`, `LLM_PARALLEL`, `CXX`, `HACK_PYTHON`,
 `HACK_WORK` (run directory instead of `work/`), `HACK_AGENT=1` (enable the agent strategy),
-`HACK_ONLY=tle_sweep,tle` (run only these strategies).
+`HACK_ONLY=tle_sweep,tle` (run only these strategies),
+`HACK_BOUNDS=0` (no statement bounds in the validator prompt, for before/after runs).
 
 ## Analysis (no model, no server)
 

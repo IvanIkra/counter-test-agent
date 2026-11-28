@@ -33,7 +33,7 @@ Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
-"""
+{bounds}"""
 
 GENERATOR = """Write a Python 3 random test generator for the problem below.
 Usage: python gen.py SEED MODE
@@ -211,6 +211,12 @@ SOLUTION TO SLOW DOWN ({language}):
 ```
 {source}
 ```
+"""
+
+BOUNDS_HINT = """
+NUMERIC BOUNDS (extracted automatically from the statement; may be incomplete or wrong; where they
+differ from the statement, the statement wins; add no bound that is not written in the statement):
+{lines}
 """
 
 VALIDATOR_ARBITER = """Two input validators for the problem below disagree on this input.

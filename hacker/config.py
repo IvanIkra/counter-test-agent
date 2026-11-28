@@ -56,3 +56,5 @@ def cxx_candidates():
 
 
 PYTHON = os.environ.get("HACK_PYTHON", "python3")
+# Numeric bounds from the statement as a hint in the validator prompt; 0 = off (before/after runs).
+BOUNDS = os.environ.get("HACK_BOUNDS", "1") != "0"
