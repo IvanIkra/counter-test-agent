@@ -21,7 +21,9 @@ It reads the whole test from stdin and must exit with code 0 if the input satisf
 and format rule in the statement, and exit with code 1 (after printing the reason to stderr) otherwise.
 Check: number of lines and tokens, integer formats, all value ranges, sizes, and any structural
 guarantees stated (distinctness, connectivity, sortedness, sum limits, etc.).
-Check ONLY constraints that are EXPLICITLY written in the input format / constraints section.
+Check every constraint that is EXPLICITLY written in the statement, INCLUDING every guarantee
+("it is guaranteed that ...", "Гарантируется, что ..."): connectivity, distinctness, existence of an
+answer, sortedness, etc. These guarantees are mandatory checks.
 Do NOT add constraints that only seem implied by the story (e.g. "a floor number cannot exceed the
 number of floors", "the data must be consistent"): if the statement says what to print for
 contradictory, impossible or ambiguous data, such inputs ARE valid and must be accepted.

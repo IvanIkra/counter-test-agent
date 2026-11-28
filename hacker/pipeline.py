@@ -58,6 +58,7 @@ class TaskRunner:
         self.validators, self.gens, self.checker = [], [], None
         self.no_trusted_wa = False
         self._last_check_err = ""
+        self.stamp = time.strftime("%H%M%S")
 
     # ---------- artifacts ----------
     def _py(self, name, code):
@@ -75,7 +76,7 @@ class TaskRunner:
             code = llm.last_python(ask(prompts.VALIDATOR.format(statement=self.t.statement), f"{self.t.group}:validator", 0.2 + 0.3 * i))
             if not code:
                 continue
-            v = self._py(f"validator{i}.py", code)
+            v = self._py(f"validator_{self.stamp}_{i}.py", code)
             ok = all(runner.run(v, s_in, 10).status == "OK" for s_in, _ in self.samples)
             log_event("artifact", group=self.t.group, kind="validator", attempt=i, accepts_samples=ok)
             if ok:
@@ -93,7 +94,7 @@ class TaskRunner:
                 return True
         return False
 
-    def build_checker(self, tries=4):
+    def build_checker(self, tries=6):
         forced = self.multi_answer_hint()
         code, fb = None, ""
         for i in range(tries):
@@ -113,16 +114,13 @@ class TaskRunner:
             ok, code, fb = self._try_checker(text, i)
             if ok:
                 return
+        if forced and self._reuse_old_checker():
+            return
         log_event("artifact_missing", group=self.t.group, kind="checker", forced=forced)
         if forced:
             self.no_trusted_wa = True  # without a checker WA verdicts cannot be trusted
 
-    def _try_checker(self, text, i):
-        """Self-check a checker; returns (ok, code, feedback)."""
-        code = llm.last_python(text)
-        if not code:
-            return False, None, ""
-        c = self._py(f"checker{i}.py", code)
+    def _selfcheck_checker(self, c):
         good, fb = bool(self.samples), ""
         for s_in, s_out in self.samples:
             r = runner.run(self.correct, s_in, 10)
@@ -133,10 +131,32 @@ class TaskRunner:
             if self._check_with(c, s_in, ""):
                 good = False
                 fb = fb or "The checker ACCEPTED an empty output; it must reject it."
+        return good, fb
+
+    def _try_checker(self, text, i):
+        """Self-check a checker; returns (ok, code, feedback)."""
+        code = llm.last_python(text)
+        if not code:
+            return False, None, ""
+        # unique file name per run: never overwrite a checker that worked before
+        c = self._py(f"checker_{self.stamp}_{i}.py", code)
+        good, fb = self._selfcheck_checker(c)
         log_event("artifact", group=self.t.group, kind="checker", unique=False, attempt=i, self_check=good)
         if good:
             self.checker = c
         return good, code, fb
+
+    def _reuse_old_checker(self):
+        """Fallback: an earlier run may have produced a checker that passes the self-check."""
+        for f in sorted(self.dir.glob("checker*.py"), key=lambda p: p.stat().st_mtime, reverse=True):
+            if self.stamp in f.name:
+                continue
+            c = [config.PYTHON, str(f)]
+            if self._selfcheck_checker(c)[0]:
+                self.checker = c
+                log_event("artifact", group=self.t.group, kind="checker", reused=f.name, self_check=True)
+                return True
+        return False
 
     def _check_with(self, checker, inp, out):
         with tempfile.TemporaryDirectory() as td:
@@ -170,7 +190,7 @@ class TaskRunner:
             for rep in range(repairs + 1):
                 if not code:
                     break
-                g = self._py(f"gen{i}_{rep}.py", code)
+                g = self._py(f"gen_{self.stamp}_{i}_{rep}.py", code)
                 okc, fb = self._gen_feedback(g)
                 log_event("artifact", group=self.t.group, kind="gen", attempt=i, repair=rep, valid_of_10=okc)
                 if okc >= 5 or rep == repairs:

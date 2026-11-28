@@ -67,7 +67,7 @@ def pending_candidates(state):
             continue
         data = f.read_bytes()
         h = _sha(data)
-        if h in state["rejected"].get(sid, []) or h in state["submitted"]:
+        if h in state["rejected"].get(sid, []) or f"{sid}:{h}" in state["submitted"]:
             continue
         out[sid] = (f, data, h)
     return out
@@ -86,7 +86,7 @@ def submit_batch(state, on_reject=None):
     sub_id = resp.get("id") or resp.get("submission_id") or (resp.get("submission") or {}).get("id")
     log_event("submitted", ids=sorted(cands), sub_id=sub_id, raw=json.dumps(resp, ensure_ascii=False)[:400])
     for sid, (_, _, h) in cands.items():
-        state["submitted"][h] = sub_id
+        state["submitted"][f"{sid}:{h}"] = sub_id
     save_state(state)
     # wait for judging
     final = None
