@@ -334,6 +334,7 @@ class TaskRunner:
                                                           source=w.source), f"{sid}:tle", temperature))
         for rep in range(repairs + 1):
             if not code:
+                log_event("strategy_miss", id=sid, strategy="tle", gen_status="no code in answer")
                 return False
             r = runner.run(self._py(f"tle_{sid}_{rep}.py", code), "", 30)
             if r.status != "OK":
@@ -392,6 +393,15 @@ class TaskRunner:
                 time.sleep(10)  # submitter will discard sid from self.hacked if the judge rejects it
                 continue
             temp = min(0.2 + 0.25 * rnd, 1.0)
+            only = set(filter(None, os.environ.get("HACK_ONLY", "").split(",")))
+            if only:
+                # focused mode: e.g. HACK_ONLY=tle for solutions that can only fail by time
+                hit = any(getattr(self, name)(sid, temp) for name in ("tle", "analyze") if name in only) or \
+                    ("agent" in only and self.agent(sid, temp))
+                rnd += 1
+                if hit:
+                    break
+                continue
             if self.cross(sid):
                 break
             if self.stress(sid, self.gens, 20 if rnd == 0 else 40):
