@@ -359,9 +359,15 @@ class TaskRunner:
         _, argv = self.wrong[sid]
         thr = self.t.tl_threshold
         best, biggest = (0.0, None, None), 0
+        self._sweep_invalid = None
         for c, z in [(c, z) for c in (1.0, 0.5, 0.1, 0.01) for z in (1.0, 0.3, 0.05, 0.0)]:
             r = runner.run(g, "", 30, args=[str(c), str(z)])
-            if r.status != "OK" or not self.valid(r.out):
+            if r.status != "OK":
+                self._sweep_invalid = self._sweep_invalid or f"`{c} {z}`: generator {r.status}: {r.err[-300:]}"
+                continue
+            problem = self.input_problem(r.out)
+            if problem:
+                self._sweep_invalid = self._sweep_invalid or f"`{c} {z}` produced an INVALID input: {problem}\nFirst lines:\n{r.out[:200]}"
                 continue
             biggest = max(biggest, len(r.out.encode()))
             with _timing_lock:
@@ -392,7 +398,9 @@ class TaskRunner:
                 break
             if rep == repairs:
                 break
-            if self.max_bytes and biggest < 0.5 * self.max_bytes:
+            if self._sweep_invalid:
+                fb = self._sweep_invalid + "\nEvery (COUNT_FRACTION, SIZE_FRACTION) must give a valid input."
+            elif self.max_bytes and biggest < 0.5 * self.max_bytes:
                 fb = (f"With COUNT_FRACTION=1 the largest input you produced has only {biggest} bytes, but the "
                       f"statement allows up to {self.max_bytes} bytes. COUNT_FRACTION=1 must produce as many "
                       f"elements/queries as fit into the limit (e.g. with SIZE_FRACTION=0 use the shortest values "
