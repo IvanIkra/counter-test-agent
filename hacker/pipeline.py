@@ -36,6 +36,18 @@ MULTI_RE = re.compile(r"любой из них|любую из них|любое
 MAX_OUT = 2000
 
 
+def input_size_limit(statement):
+    """Explicit input size limit from the statement ("размер входа не превышает 1 Мб"), in bytes."""
+    m = re.search(r"(?:размер[^.\n]{0,40}вход|input[^.\n]{0,40}size)[^.\n]{0,40}?(\d+(?:[.,]\d+)?)\s*(мб|mb|кб|kb|байт|bytes?)",
+                  statement, re.I)
+    if not m:
+        return None
+    num = float(m.group(1).replace(",", "."))
+    unit = m.group(2).lower()
+    mult = 10**6 if unit in ("мб", "mb") else 10**3 if unit in ("кб", "kb") else 1
+    return int(num * mult)
+
+
 def tl_distrust():
     """Solutions whose TL candidates the judge already rejected: the judge is faster than our
     machine for them, so only a hard timeout (2.5x the limit) counts from now on."""
@@ -66,6 +78,7 @@ class TaskRunner:
         self.no_trusted_wa = False
         self._last_check_err = ""
         self.stamp = time.strftime("%H%M%S")
+        self.max_bytes = input_size_limit(task.statement)
 
     # ---------- artifacts ----------
     def _py(self, name, code):
@@ -74,6 +87,8 @@ class TaskRunner:
         return [config.PYTHON, str(f)]
 
     def valid(self, inp):
+        if self.max_bytes and len(inp.encode()) > self.max_bytes:
+            return False
         if not self.validators:
             return True
         return all(runner.run(v, inp, 10).status == "OK" for v in self.validators)
@@ -302,18 +317,40 @@ class TaskRunner:
         g = self._py(f"tg_{sid}.py", code)
         return self.stress(sid, [g], seconds, modes=(), strategy="targeted")
 
-    def tle(self, sid, temperature):
+    def input_problem(self, inp):
+        """Why an input is invalid (size limit or validator message), or None if it is valid."""
+        n = len(inp.encode())
+        if self.max_bytes and n > self.max_bytes:
+            return f"The input has {n} bytes but the statement limits the input to {self.max_bytes} bytes."
+        for v in self.validators:
+            r = runner.run(v, inp, 10)
+            if r.status != "OK":
+                return "The input validator rejected it: " + (r.err or r.out)[-400:]
+        return None
+
+    def tle(self, sid, temperature, repairs=2):
         w, _ = self.wrong[sid]
         code = llm.last_python(ask(prompts.TLE_GEN.format(language=w.language, tl=self.t.tl, statement=self.t.statement,
                                                           source=w.source), f"{sid}:tle", temperature))
-        if not code:
-            return False
-        r = runner.run(self._py(f"tle_{sid}.py", code), "", 30)
-        if r.status == "OK":
-            v = self.judge(sid, r.out)
-            if v:
-                self.found(sid, r.out, v, "tle")
-                return True
+        for rep in range(repairs + 1):
+            if not code:
+                return False
+            r = runner.run(self._py(f"tle_{sid}_{rep}.py", code), "", 30)
+            if r.status != "OK":
+                fb = f"The generator failed ({r.status}):\n{r.err[-500:]}"
+            else:
+                fb = self.input_problem(r.out)
+                if fb is None:
+                    v = self.judge(sid, r.out)
+                    if v:
+                        self.found(sid, r.out, v, "tle" if rep == 0 else "tle:repaired")
+                        return True
+                    break  # valid but not slow enough
+            if rep == repairs:
+                break
+            code = llm.last_python(ask(prompts.REPAIR.format(what="worst-case input generator (prints ONE test)",
+                                                              statement=self.t.statement, code=code, feedback=fb),
+                                       f"{sid}:tle_repair", 0.3))
         log_event("strategy_miss", id=sid, strategy="tle", gen_status=r.status)
         return False
 

@@ -23,7 +23,8 @@ Check: number of lines and tokens, integer formats, all value ranges, sizes, and
 guarantees stated (distinctness, connectivity, sortedness, sum limits, etc.).
 Check every constraint that is EXPLICITLY written in the statement, INCLUDING every guarantee
 ("it is guaranteed that ...", "Гарантируется, что ..."): connectivity, distinctness, existence of an
-answer, sortedness, etc. These guarantees are mandatory checks.
+answer, sortedness, etc. These guarantees are mandatory checks. Also check any limit on the total
+input size (bytes / megabytes / total length) if the statement gives one.
 Do NOT add constraints that only seem implied by the story (e.g. "a floor number cannot exceed the
 number of floors", "the data must be consistent"): if the statement says what to print for
 contradictory, impossible or ambiguous data, such inputs ARE valid and must be accepted.
@@ -133,7 +134,7 @@ the maximum possible NUMBER of tiny queries/elements (e.g. one-character lines).
 Analyse its worst-case complexity and write a Python 3 program that prints ONE maximal valid input
 designed to make THIS solution as slow as possible (or blow up recursion depth / memory).
 Respect every constraint of the statement exactly (maximal sizes and values are allowed).
-The generator must finish in a few seconds.
+Respect any limit on the total input size (bytes/megabytes) exactly. The generator must finish in a few seconds.
 Answer format: at most 5 short lines of analysis, then ONE ```python code block. No other text.
 
 PROBLEM STATEMENT:
