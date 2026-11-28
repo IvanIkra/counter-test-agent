@@ -10,21 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.11", "3.12"]
+        # 3.14 is the pinned version (.python-version); 3.11 is the oldest one supported
+        python: ["3.14", "3.11"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v6
+      - name: Lock file is up to date
+        run: uv lock --check
       - name: Compile
-        run: python -m py_compile hacker/*.py tests/*.py
+        run: uv run python -m py_compile hacker/*.py tests/*.py
       - name: CLI loads without a key or tasks
-        run: python -m hacker --help
+        run: uv run python -m hacker --help
       - name: Log format contract
-        run: python tests/check_log_format.py
+        run: uv run python tests/check_log_format.py
       - name: Report on the sample log
         run: |
-          python tests/test_report.py
-          python -m hacker report --log tests/sample_log.jsonl --state none
+          uv run python tests/test_report.py
+          uv run python -m hacker report --log tests/sample_log.jsonl --state none
       - name: Solutions compile and run on samples (made-up task)
-        run: python tests/check_tasks.py --tasks tests/fixtures/problems
+        run: uv run python tests/check_tasks.py --tasks tests/fixtures/problems

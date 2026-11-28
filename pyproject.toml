@@ -1,0 +1,13 @@
+[project]
+name = "counter-test-agent"
+version = "0.1.0"
+description = "LLM agent that finds counter-tests for wrong solutions of programming problems"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+# Not an installable package: `uv run python -m hacker ...` runs it from the checkout.
+# uv is used to pin the Python version, so the system and the Python solutions it runs
+# use the same interpreter on every machine (TL timing and big-int behaviour depend on it).
+package = false

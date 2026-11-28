@@ -56,6 +56,8 @@ Two roles. Each role owns its files; ask the owner before changing someone else'
 ## Final day (closed problems, limited time)
 
 1. Put the new archive into `tasks/` (same layout as the online stage).
+   Run every command below through `uv run` (e.g. `uv run python -m hacker fetch`): the pinned Python
+   also runs the Python solutions, which keeps local timings comparable.
 2. `python3 -m hacker fetch` (limits), then `python3 -m hacker run --no-submit` and `python3 -m hacker watch`.
 3. Watch `status`; tune budgets and rerun survivors, never tests.
 4. After the first TL verdicts, `python3 -m hacker tlcal` re-estimates the judge speed per language
