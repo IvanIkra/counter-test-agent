@@ -51,6 +51,35 @@ def chat(messages, temperature=0.4, max_tokens=4096, tag="", retries=4, timeout=
     raise RuntimeError(f"LLM failed: {last}")
 
 
+def chat_tools(messages, tools, temperature=0.4, max_tokens=4096, tag="", timeout=300):
+    """One step of a tool-calling conversation. Returns the assistant message dict."""
+    body = json.dumps({"model": config.LLM_MODEL, "messages": messages, "tools": tools,
+                       "temperature": temperature, "max_tokens": max_tokens}).encode()
+    req = urllib.request.Request(config.LLM_BASE + "/chat/completions", data=body,
+                                 headers={"Authorization": "Bearer " + config.token(), "Content-Type": "application/json"})
+    for attempt in range(200):
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                resp = json.load(r)
+            usage = resp.get("usage", {})
+            log_event("llm", tag=tag, secs=round(time.time() - t0, 1),
+                      prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"))
+            return resp["choices"][0]["message"]
+        except urllib.error.HTTPError as e:
+            b = e.read()[:300]
+            if e.code == 429:
+                time.sleep(2 + random.random() * 3)
+                continue
+            if attempt >= 3:
+                raise RuntimeError(f"LLM HTTP {e.code}: {b!r}")
+        except Exception as e:
+            if attempt >= 3:
+                raise RuntimeError(f"LLM failed: {e!r}")
+        time.sleep(5)
+    raise RuntimeError("LLM busy")
+
+
 def ask(prompt, system=None, **kw):
     msgs = []
     if system:

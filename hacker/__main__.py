@@ -46,7 +46,7 @@ def cmd_run(a):
     def one(t):
         try:
             r = TaskRunner(t, hacked={w.id for w in t.wrong if w.id in done}, budget_s=a.budget,
-                           wait_confirm=not a.no_submit)
+                           wait_confirm=not a.no_submit, reuse=not a.rebuild)
             runners[t.group] = r
             r.run()
         except Exception as e:
@@ -82,6 +82,15 @@ def cmd_status(a):
     cand = {f.stem for f in (config.WORK / "candidates").glob("*.in")} if (config.WORK / "candidates").exists() else set()
     conf = set(st["confirmed"])
     print(f"confirmed {len(conf)}/50")
+    import json as _j
+    pt = ct = 0
+    logf = config.WORK / "log.jsonl"
+    for line in (logf.read_text().splitlines() if logf.exists() else []):
+        r = _j.loads(line)
+        if r.get("event") == "llm":
+            pt += r.get("prompt_tokens") or 0
+            ct += r.get("completion_tokens") or 0
+    print(f"model tokens used: prompt {pt}, completion {ct}")
     for g in range(1, 11):
         row = []
         for k in range(1, 6):
@@ -100,6 +109,7 @@ def main():
     r.add_argument("--budget", type=int, default=900, help="seconds per wrong solution")
     r.add_argument("--parallel", type=int, default=10, help="tasks in parallel")
     r.add_argument("--no-submit", action="store_true")
+    r.add_argument("--rebuild", action="store_true", help="ask the model for new validator/checker/generators")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")

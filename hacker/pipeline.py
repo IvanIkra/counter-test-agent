@@ -37,8 +37,9 @@ def ask(prompt, tag, temperature=0.4, max_tokens=4096):
 
 
 class TaskRunner:
-    def __init__(self, task, hacked=frozenset(), budget_s=900, wait_confirm=False):
+    def __init__(self, task, hacked=frozenset(), budget_s=900, wait_confirm=False, reuse=True):
         self.t = task
+        self.reuse = reuse
         self.wait_confirm = wait_confirm
         self.slowest = {}  # sid -> (local seconds, input)
         self.dir = config.WORK / "groups" / task.group
@@ -51,6 +52,7 @@ class TaskRunner:
         self.wrong = {w.id: (w, runner.build(w.source, w.language, self.bin)) for w in task.wrong}
         self.validators, self.gens, self.checker = [], [], None
         self.no_trusted_wa = False
+        self._last_check_err = ""
 
     # ---------- artifacts ----------
     def _py(self, name, code):
@@ -86,63 +88,93 @@ class TaskRunner:
                 return True
         return False
 
-    def build_checker(self, tries=3):
+    def build_checker(self, tries=4):
         forced = self.multi_answer_hint()
+        code, fb = None, ""
         for i in range(tries):
-            prompt = prompts.CHECKER.format(statement=self.t.statement)
-            if forced:
+            if code and fb:
+                prompt = prompts.REPAIR.format(what="output checker (usage: python checker.py INPUT_FILE OUTPUT_FILE)",
+                                               statement=self.t.statement, code=code, feedback=fb)
+            elif forced:
                 prompt = prompts.CHECKER_FORCED.format(statement=self.t.statement)
-            text = ask(prompt, f"{self.t.group}:checker", 0.2 + 0.3 * i)
+            else:
+                prompt = prompts.CHECKER.format(statement=self.t.statement)
+            text = ask(prompt, f"{self.t.group}:checker", 0.2 + 0.2 * i)
             if "UNIQUE" in text.split("```")[0] and "```" not in text:
                 if forced:
                     continue
                 log_event("artifact", group=self.t.group, kind="checker", unique=True)
                 return
-            if self._try_checker(text, i):
+            ok, code, fb = self._try_checker(text, i)
+            if ok:
                 return
         log_event("artifact_missing", group=self.t.group, kind="checker", forced=forced)
         if forced:
             self.no_trusted_wa = True  # without a checker WA verdicts cannot be trusted
 
     def _try_checker(self, text, i):
+        """Self-check a checker; returns (ok, code, feedback)."""
         code = llm.last_python(text)
         if not code:
-            return False
+            return False, None, ""
         c = self._py(f"checker{i}.py", code)
-        # self-check: accepts the author output and the sample answer, rejects an empty output
-        good = bool(self.samples)
+        good, fb = bool(self.samples), ""
         for s_in, s_out in self.samples:
             r = runner.run(self.correct, s_in, 10)
-            if not (self._check_with(c, s_in, r.out) and self._check_with(c, s_in, s_out)):
-                good = False
+            for label, out in (("the author's (correct) output", r.out), ("the sample answer from the statement", s_out)):
+                if not self._check_with(c, s_in, out):
+                    good = False
+                    fb = fb or f"The checker REJECTED {label}, which is correct.\nInput:\n{s_in[:500]}\nOutput:\n{out[:500]}\n{self._last_check_err[-400:]}"
             if self._check_with(c, s_in, ""):
                 good = False
+                fb = fb or "The checker ACCEPTED an empty output; it must reject it."
         log_event("artifact", group=self.t.group, kind="checker", unique=False, attempt=i, self_check=good)
         if good:
             self.checker = c
-        return good
+        return good, code, fb
 
     def _check_with(self, checker, inp, out):
         with tempfile.TemporaryDirectory() as td:
             fi, fo = Path(td, "in"), Path(td, "out")
             fi.write_text(inp)
             fo.write_text(out)
-            return runner.run(checker + [str(fi), str(fo)], "", 20).status == "OK"
+            r = runner.run(checker + [str(fi), str(fo)], "", 20)
+            self._last_check_err = "Checker stderr/stdout:\n" + (r.err or r.out)
+            return r.status == "OK"
 
-    def build_generators(self, n=2):
+    def _gen_feedback(self, g):
+        """Run a generator on 10 seeds; return (#valid, feedback text about the first failure)."""
+        okc, fb = 0, ""
+        for seed in range(1, 11):
+            r = runner.run(g, "", 10, args=[str(seed), "small"])
+            if r.status != "OK" or not r.out.strip():
+                fb = fb or f"Generator failed ({r.status}) on `{seed} small`:\n{r.err[-600:]}"
+                continue
+            bad = [v for v in self.validators if runner.run(v, r.out, 10).status != "OK"]
+            if bad:
+                vr = runner.run(bad[0], r.out, 10)
+                fb = fb or (f"Output of `{seed} small` was rejected by the input validator.\n"
+                            f"Output:\n{r.out[:600]}\nValidator message:\n{vr.err[-400:] or vr.out[-400:]}")
+                continue
+            okc += 1
+        return okc, fb
+
+    def build_generators(self, n=2, repairs=2):
         for i in range(n):
             code = llm.last_python(ask(prompts.GENERATOR.format(statement=self.t.statement), f"{self.t.group}:gen", 0.5 + 0.2 * i))
-            if not code:
-                continue
-            g = self._py(f"gen{i}.py", code)
-            okc = 0
-            for seed in range(1, 11):
-                r = runner.run(g, "", 10, args=[str(seed), "small"])
-                if r.status == "OK" and r.out.strip() and self.valid(r.out):
-                    okc += 1
-            log_event("artifact", group=self.t.group, kind="gen", attempt=i, valid_of_10=okc)
-            if okc >= 2:  # invalid outputs are filtered later by the validator anyway
-                self.gens.append(g)
+            for rep in range(repairs + 1):
+                if not code:
+                    break
+                g = self._py(f"gen{i}_{rep}.py", code)
+                okc, fb = self._gen_feedback(g)
+                log_event("artifact", group=self.t.group, kind="gen", attempt=i, repair=rep, valid_of_10=okc)
+                if okc >= 5 or rep == repairs:
+                    if okc >= 2:  # invalid outputs are filtered later by the validator anyway
+                        self.gens.append(g)
+                    break
+                code = llm.last_python(ask(prompts.REPAIR.format(what="random test generator (usage: python gen.py SEED MODE)",
+                                                                  statement=self.t.statement, code=code, feedback=fb),
+                                           f"{self.t.group}:gen_repair", 0.3))
 
     # ---------- judging ----------
     def judge(self, sid, inp):
@@ -249,6 +281,20 @@ class TaskRunner:
         log_event("strategy_miss", id=sid, strategy="tle", gen_status=r.status)
         return False
 
+    def agent(self, sid, temperature):
+        from .agent import Agent
+        try:
+            hit = Agent(self, sid, max_steps=12, temperature=max(temperature, 0.3)).run()
+        except Exception as e:
+            log_event("agent_error", id=sid, error=repr(e)[:300])
+            return False
+        if hit:
+            inp, verdict, how = hit
+            self.found(sid, inp, verdict, how)
+            return True
+        log_event("strategy_miss", id=sid, strategy="agent")
+        return False
+
     def attack(self, sid):
         start = time.time()
         rnd = 0
@@ -267,6 +313,8 @@ class TaskRunner:
                 break
             if self.tle(sid, temp):
                 break
+            if self.agent(sid, temp):
+                break
             rnd += 1
         if sid not in self.hacked and sid in self.slowest:
             # Budget exhausted without a sure hack: offer the slowest valid input as a long shot.
@@ -277,6 +325,17 @@ class TaskRunner:
     def _confirmed(self, sid):
         st = config.WORK / "state.json"
         return st.exists() and sid in json.loads(st.read_text()).get("confirmed", [])
+
+    def _load_reusable(self):
+        """Reuse saved artifacts (saves model quota) when they are complete and still on disk."""
+        f = self.dir / "artifacts.json"
+        if not f.exists():
+            return False
+        a = json.loads(f.read_text())
+        paths = [p[-1] for p in a["validators"] + a["gens"] + ([a["checker"]] if a["checker"] else [])]
+        if not a["validators"] or not a["gens"] or not all(Path(p).exists() for p in paths):
+            return False
+        return self.load_artifacts()
 
     def save_artifacts(self):
         (self.dir / "artifacts.json").write_text(json.dumps({
@@ -323,13 +382,16 @@ class TaskRunner:
             r = runner.run(self.correct, s_in, 10)
             if not runner.same_output(r.out, s_out):
                 log_event("warn", group=self.t.group, msg="author solution differs from sample (multi-answer?)")
-        with ThreadPoolExecutor(3) as ex:
-            fv = ex.submit(self.build_validator)
-            fc = ex.submit(self.build_checker)
-            fv.result()
-            fc.result()
-        self.build_generators()
-        self.save_artifacts()
+        if self.reuse and self._load_reusable():
+            log_event("artifacts_reused", group=self.t.group, gens=len(self.gens), checker=bool(self.checker))
+        else:
+            with ThreadPoolExecutor(3) as ex:
+                fv = ex.submit(self.build_validator)
+                fc = ex.submit(self.build_checker)
+                fv.result()
+                fc.result()
+            self.build_generators()
+            self.save_artifacts()
         todo = [sid for sid in self.wrong if sid not in self.hacked]
         with ThreadPoolExecutor(len(todo) or 1) as ex:
             list(ex.map(self.attack, todo))

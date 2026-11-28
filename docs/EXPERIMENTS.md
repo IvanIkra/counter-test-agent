@@ -9,3 +9,6 @@ One entry per change: hypothesis -> change -> result (hacks before/after, time).
 | Sat 13:58 | Qwen misjudges answer uniqueness (said UNIQUE for "any table") | Regex on "выведите любую/any" + author-vs-sample mismatch forces a checker; checker must accept the author output | Task 7: 5 false WA removed; 7-2, 7-4 found with checker. Task 3: checker failed self-check 3x, only TL/RE trusted there |
 | Sat 14:00 | Timing under 50 parallel processes is noisy | Re-time slow inputs alone under a global lock | 9-3 "TL 3.48 s" dropped (fits alone) |
 | Sat 14:10 | Generators for "valid answer exists" inputs are mostly invalid (2/10 for task 7) | Prompt: build input constructively; accept generators with >= 2/10 valid | pending |
+| Sat 14:35 | Generators print extra lines (task 7 printed the answer too) | Feedback repair loop: validator message goes back to Qwen; same for checker self-check failures | pending (quota ran out mid-run) |
+| Sat 14:40 | A tool-using agent finds bugs the fixed pipeline misses | `hacker/agent.py`: Qwen calls try_input / try_generator / stress in a loop with real observations | pending |
+| Sat 14:42 | — | Model token quota ran out (`insufficient_quota`) after ~0.4M prompt + 0.5M completion tokens, 305 calls | Reuse saved artifacts between runs; token usage shown in `status` |

@@ -39,7 +39,8 @@ Every generated input MUST satisfy all constraints of the statement exactly. If 
 guarantees a property that random data rarely has (e.g. "a valid answer exists", a tree, a valid
 tournament table), build the input constructively: generate a random underlying object first,
 then derive the input from it.
-Print one test to stdout. Return only one ```python code block.
+Print ONLY the test input to stdout (never the answer or any comments).
+Return only one ```python code block.
 
 PROBLEM STATEMENT:
 {statement}
@@ -122,6 +123,44 @@ PROBLEM STATEMENT:
 {statement}
 
 SOLUTION:
+```
+{source}
+```
+"""
+
+REPAIR = """You wrote a Python 3 {what} for the problem below, but it fails a self-check.
+
+FAILURE:
+{feedback}
+
+YOUR CODE:
+```python
+{code}
+```
+
+Fix the code. Keep the same usage. Return only one ```python code block.
+
+PROBLEM STATEMENT:
+{statement}
+"""
+
+AGENT = """You are hacking a WRONG solution ({language}, time limit {tl} s) of the problem below.
+Goal: find a VALID input on which it gives a wrong answer, crashes, or exceeds the time limit.
+You have tools that really run the wrong solution and the author's correct solution, and validate inputs.
+
+Work in a loop:
+1. Read the code and state ONE concrete hypothesis about the bug (one or two sentences).
+2. Test it with a tool (try_input for small hand-made cases, stress with a generator biased
+   to the hypothesis, try_generator for one large worst-case input).
+3. Read the observation. If the input was invalid, fix it. If both outputs agree, refine or
+   switch hypothesis. Look for: boundaries, overflow, special cases from the statement,
+   output format, precision, worst-case complexity, deep recursion.
+Always call a tool; do not just talk. Inputs must satisfy every constraint.
+
+PROBLEM STATEMENT:
+{statement}
+
+WRONG SOLUTION:
 ```
 {source}
 ```
