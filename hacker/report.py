@@ -16,7 +16,6 @@ FOUND before the submission that the CONFIRMED belongs to); otherwise candidates
 the last FOUND. Standard library only.
 """
 import argparse
-import contextlib
 import datetime as dt
 import json
 from collections import Counter, defaultdict
@@ -106,26 +105,14 @@ def _strategy_key(name):
 
 # ---------- attribution ----------
 
-@contextlib.contextmanager
-def _passport_on(work_dir):
-    """hacker/passport.py reads config.WORK; point it at the archive next to the log for one call."""
-    from . import passport
-    old = config.WORK, passport.OUTBOX
-    config.WORK, passport.OUTBOX = Path(work_dir), Path(work_dir) / "outbox"
-    try:
-        yield passport
-    finally:
-        config.WORK, passport.OUTBOX = old
-
-
 def passport_rows(log_path):
     """Hack passport rows by id: rebuilt from the submission archive (outbox/ next to the log), else
     the saved passport.json next to the log, else {}."""
     work_dir = Path(log_path).parent
     if Path(log_path).name == "log.jsonl" and (work_dir / "outbox").is_dir():
         try:
-            with _passport_on(work_dir) as passport:
-                rows, _ = passport.build()
+            from . import passport
+            rows, _ = passport.build(work=work_dir)
             return {r["id"]: r for r in rows}
         except Exception as e:  # the archive may be partial; fall through
             print(f"note: hack passport unavailable ({e!r})")
