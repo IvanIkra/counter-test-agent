@@ -2,6 +2,7 @@
 
 python -m hacker fetch                       download problem list + limits (work/problems.json)
 python -m hacker run [--tasks DIR] [--groups 1,2] [--budget 900] [--no-submit]
+python -m hacker stress [--groups 9] [--workers 6] [--seconds 900]   parallel stress, no model calls
 python -m hacker submit                      submit pending candidates once
 python -m hacker watch                       keep submitting new candidates every 31 s
 python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker, isolated timing)
@@ -72,6 +73,24 @@ def cmd_verify(a):
         r.verify_candidates()
 
 
+def cmd_stress(a):
+    """Zero-token parallel stress with saved generators: many workers per surviving solution."""
+    from .pipeline import TaskRunner
+    st = submit.load_state()
+    for t in tasks.load(Path(a.tasks)):
+        if a.groups and t.group not in a.groups.split(","):
+            continue
+        r = TaskRunner(t, hacked=set(st["confirmed"]))
+        if not r.load_artifacts() or not r.gens:
+            print(f"task {t.group}: no saved generators, skipped")
+            continue
+        todo = [w.id for w in t.wrong if w.id not in r.hacked]
+        jobs = [(sid, k) for sid in todo for k in range(a.workers)]
+        modes = tuple(a.modes.split(","))
+        with ThreadPoolExecutor(len(jobs) or 1) as ex:
+            list(ex.map(lambda j: r.stress(j[0], r.gens, a.seconds, modes=modes, strategy="pstress"), jobs))
+
+
 def cmd_status(a):
     st = submit.load_state()
     try:
@@ -110,6 +129,12 @@ def main():
     r.add_argument("--parallel", type=int, default=10, help="tasks in parallel")
     r.add_argument("--no-submit", action="store_true")
     r.add_argument("--rebuild", action="store_true", help="ask the model for new validator/checker/generators")
+    ps = sub.add_parser("stress", help="parallel zero-token stress with saved generators")
+    ps.add_argument("--tasks", default=str(config.ROOT / "tasks"))
+    ps.add_argument("--groups", default="")
+    ps.add_argument("--workers", type=int, default=6, help="workers per surviving solution")
+    ps.add_argument("--seconds", type=int, default=900)
+    ps.add_argument("--modes", default="small,edge,medium")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")
@@ -125,6 +150,8 @@ def main():
         st = submit.load_state()
         submit.sync_progress(st)
         submit.submit_batch(st)
+    elif a.cmd == "stress":
+        cmd_stress(a)
     elif a.cmd == "watch":
         submit.loop(threading.Event())
     elif a.cmd == "status":
