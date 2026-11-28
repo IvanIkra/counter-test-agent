@@ -22,3 +22,7 @@ jobs:
         run: python -m hacker --help
       - name: Log format contract
         run: python tests/check_log_format.py
+      - name: Report on the sample log
+        run: |
+          python tests/test_report.py
+          python -m hacker report --log tests/sample_log.jsonl --state none

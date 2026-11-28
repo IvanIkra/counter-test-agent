@@ -35,7 +35,13 @@ python3 -m hacker run --no-submit        # search only, candidates in work/candi
 python3 -m hacker submit                 # submit pending candidates once
 python3 -m hacker watch                  # keep submitting new candidates (one machine only)
 python3 -m hacker status                 # 10x5 grid of hacked solutions
+python3 -m hacker passport               # provenance of every confirmed hack -> docs/HACKS.md
+python3 -m hacker report                 # per-strategy tables (hacks, tokens, time) from the log
 ```
+
+`report` reads `work/log.jsonl` and `work/state.json` by default; `--log`, `--state` and `--out FILE`
+override them (for example a log unpacked from a shared archive). Without a state file the confirmed
+hacks come from `CONFIRMED` events. Try it without any run: `python3 -m hacker report --log tests/sample_log.jsonl`.
 
 Environment overrides: `HACK_SERVER`, `LLM_BASE`, `LLM_MODEL`, `LLM_PARALLEL`, `CXX`, `HACK_PYTHON`.
 
