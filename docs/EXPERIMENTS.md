@@ -12,3 +12,4 @@ One entry per change: hypothesis -> change -> result (hacks before/after, time).
 | Sat 14:35 | Generators print extra lines (task 7 printed the answer too) | Feedback repair loop: validator message goes back to Qwen; same for checker self-check failures | pending (quota ran out mid-run) |
 | Sat 14:40 | A tool-using agent finds bugs the fixed pipeline misses | `hacker/agent.py`: Qwen calls try_input / try_generator / stress in a loop with real observations | pending |
 | Sat 14:42 | — | Model token quota ran out (`insufficient_quota`) after ~0.4M prompt + 0.5M completion tokens, 305 calls | Reuse saved artifacts between runs; token usage shown in `status` |
+| Sat 14:55 | Quota shape (from the cabinet) | Stage quota 5M input + 5M output tokens; rolling hourly window ~500k input + ~500k output. First hour used ~490k output, so output/hour is the bottleneck | Plan: code-only answers, lower max_tokens, reuse artifacts, budget per hour |
