@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import config
 
-OUTBOX = config.WORK / "outbox"
+OUTBOX = config.WORK / "outbox"  # unused here: pass work= instead; kept for older callers
 
 ARTIFACT_BY_STRATEGY = {
     "stress": "random generator written by Qwen (work/groups/<g>/gen*.py)",
@@ -32,8 +32,12 @@ ARTIFACT_BY_STRATEGY = {
 }
 
 
-def _records():
-    f = config.WORK / "log.jsonl"
+def _work(work):
+    return Path(work) if work is not None else config.WORK
+
+
+def _records(work=None):
+    f = _work(work) / "log.jsonl"
     out = []
     for line in f.read_text(encoding="utf-8").splitlines():
         try:
@@ -52,9 +56,9 @@ def _hacked(value):
     return value == "HACKED"
 
 
-def _submissions():
+def _submissions(work=None):
     """Yield (time, zip path, results dict) for every judged submission, oldest first."""
-    for res in sorted(OUTBOX.glob("batch_*.result.json")):
+    for res in sorted((_work(work) / "outbox").glob("batch_*.result.json")):
         z = res.with_name(res.name.replace(".result.json", ".zip"))
         data = json.loads(res.read_text() or "null")
         if not data or not z.exists():
@@ -65,10 +69,11 @@ def _submissions():
         yield t, z, data.get("results", {})
 
 
-def build():
-    recs = _records()
+def build(work=None):
+    """Passport rows and summary for the run directory `work` (default: config.WORK)."""
+    recs = _records(work)
     rows = {}
-    for t, z, results in _submissions():
+    for t, z, results in _submissions(work):
         with zipfile.ZipFile(z) as zf:
             for sid, verdict in results.items():
                 if not _hacked(verdict) or sid in rows:
@@ -102,7 +107,7 @@ def build():
         "model_calls": len(llm),
         "prompt_tokens": sum(r.get("prompt_tokens") or 0 for r in llm),
         "completion_tokens": sum(r.get("completion_tokens") or 0 for r in llm),
-        "submissions": sum(1 for _ in _submissions()),
+        "submissions": sum(1 for _ in _submissions(work)),
         "by_strategy": {},
     }
     for r in order:
@@ -142,20 +147,21 @@ def _sanitise(text):
     return text
 
 
-def archive(path):
+def archive(path, work=None):
     """Evidence bundle: sanitised log, Qwen artifacts, submitted archives and verdicts."""
+    w = _work(work)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("log.jsonl", _sanitise((config.WORK / "log.jsonl").read_text(encoding="utf-8")))
+        z.writestr("log.jsonl", _sanitise((w / "log.jsonl").read_text(encoding="utf-8")))
         for f in ("state.json", "passport.json"):
-            if (config.WORK / f).exists():
-                z.writestr(f, _sanitise((config.WORK / f).read_text()))
-        for f in sorted(OUTBOX.iterdir()):
+            if (w / f).exists():
+                z.writestr(f, _sanitise((w / f).read_text()))
+        for f in sorted((w / "outbox").iterdir()):
             z.write(f, f"submissions/{f.name}")
-        for f in sorted((config.WORK / "groups").rglob("*")):
+        for f in sorted((w / "groups").rglob("*")):
             if f.is_file() and "bin" not in f.parts:
-                rel = f.relative_to(config.WORK)
+                rel = f.relative_to(w)
                 z.writestr(str(rel), _sanitise(f.read_text(encoding="utf-8", errors="replace")))
-        for f in sorted((config.WORK / "candidates").glob("*.json")):
+        for f in sorted((w / "candidates").glob("*.json")):
             z.write(f, f"candidates/{f.name}")
 
 
