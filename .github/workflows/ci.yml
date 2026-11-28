@@ -35,3 +35,7 @@ jobs:
         run: uv run python tests/check_tasks.py --tasks tests/bench
       - name: Probes (bounds extraction, output mutations)
         run: uv run python tests/test_probes.py
+      - name: Benchmark scorer on a tiny made-up run
+        run: |
+          uv run python tests/test_bench.py
+          uv run python -m hacker bench --tasks tests/fixtures/scoring/problems --work tests/fixtures/scoring/run_after --compare tests/fixtures/scoring/run_before

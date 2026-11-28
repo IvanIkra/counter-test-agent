@@ -14,6 +14,18 @@ at 101 to avoid clashes with contest ids.
 <g>/meta.json             time limit and, per wrong solution, bug class, expected verdict, note
 ```
 
+Score a run (no model calls; the run itself is the operator's, it uses the model):
+
+```bash
+HACK_WORK=work-bench uv run python -m hacker run --tasks tests/bench --no-submit   # operator
+uv run python -m hacker bench --work work-bench                                  # score
+uv run python -m hacker bench --work work-after --compare work-before            # before/after a change
+```
+
+Each candidate is judged by the problem's own `validator.py`, `checker.py` and author solution,
+not by the system's artifacts: `hacked`, `invalid` (the system's validator was too lax),
+`no_fail` (valid, but the wrong solution passes) or `missed`.
+
 **No counter-tests live here.** Only the pipeline produces inputs; the samples in the statements
 pass every wrong solution (`tests/check_tasks.py --tasks tests/bench` fails otherwise).
 

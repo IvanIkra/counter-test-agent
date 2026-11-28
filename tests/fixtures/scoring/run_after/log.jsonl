@@ -1,0 +1,6 @@
+{"ts": "2026-01-10 10:00:00", "event": "llm", "tag": "201:validator", "secs": 1.0, "prompt_tokens": 500, "completion_tokens": 100}
+{"ts": "2026-01-10 10:00:05", "event": "llm", "tag": "201-2:analyze", "secs": 2.0, "prompt_tokens": 900, "completion_tokens": 300}
+{"ts": "2026-01-10 10:00:10", "event": "FOUND", "id": "201-1", "verdict": "WA", "strategy": "stress:small", "bytes": 4}
+{"ts": "2026-01-10 10:00:10", "event": "attack_done", "id": "201-1", "hacked": true, "rounds": 1, "secs": 3}
+{"ts": "2026-01-10 10:00:20", "event": "FOUND", "id": "201-2", "verdict": "RE", "strategy": "analyze", "bytes": 4}
+{"ts": "2026-01-10 10:00:20", "event": "attack_done", "id": "201-2", "hacked": true, "rounds": 1, "secs": 15}

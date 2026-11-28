@@ -9,6 +9,7 @@ python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker,
 python -m hacker status                      show confirmed / candidates per problem
 python -m hacker passport [--archive]        provenance of every confirmed hack -> docs/HACKS.md
 python -m hacker report [--log P] [--state P] [--out F]   per-strategy tables for the defense
+python -m hacker bench --work DIR [--tasks tests/bench] [--compare DIR2] [--out F]   benchmark score
 python -m hacker tlcal                       judge vs local speed per language -> work/tl_calibration.json
 """
 import argparse
@@ -153,6 +154,11 @@ def main():
     rp.add_argument("--log", default=str(config.WORK / "log.jsonl"))
     rp.add_argument("--state", default=str(config.WORK / "state.json"))
     rp.add_argument("--out", default="", help="write Markdown to this file instead of stdout")
+    bp = sub.add_parser("bench", help="score a --no-submit run on tests/bench with the reference validators")
+    bp.add_argument("--tasks", default=str(config.ROOT / "tests" / "bench"))
+    bp.add_argument("--work", required=True, help="run directory (HACK_WORK of the run)")
+    bp.add_argument("--compare", default="", help="another run directory: print the difference")
+    bp.add_argument("--out", default="", help="write Markdown to this file instead of stdout")
     sub.add_parser("tlcal", help="judge vs local speed per language from TL submissions")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
@@ -177,6 +183,9 @@ def main():
     elif a.cmd == "report":
         from . import report
         report.run(a.log, a.state, a.out)
+    elif a.cmd == "bench":
+        from . import bench
+        bench.run(a.tasks, a.work, a.compare or None, a.out)
     elif a.cmd == "tlcal":
         from . import tlcal
         tlcal.main()

@@ -1,0 +1,10 @@
+{
+ "tl": 1.0,
+ "solutions": {
+  "201-1": {"class": "stand-in: always 0", "expected": "WA"},
+  "201-2": {"class": "stand-in: always crashes", "expected": "RE"},
+  "201-3": {"class": "stand-in: copy of the author", "expected": "WA"},
+  "201-4": {"class": "stand-in: always 0", "expected": "WA"},
+  "201-5": {"class": "stand-in: always 0", "expected": "WA"}
+ }
+}
