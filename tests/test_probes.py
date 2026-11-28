@@ -1,4 +1,4 @@
-"""Unit tests for hacker/probes.py on made-up statement snippets. python3 tests/test_probes.py"""
+"""Unit tests for hacker/probes.py on made-up statement snippets. uv run python tests/test_probes.py"""
 import sys
 from pathlib import Path
 

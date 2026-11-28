@@ -4,7 +4,7 @@ Grading: 50% metric on closed problems, 20% architecture, 20% hack ideas, experi
 analysis, 10% talk. Time per slide is a target; total 6:30 leaves 30 s of slack.
 
 **Number sources.** Every number below is tagged: [E] = `docs/EXPERIMENTS.md`, [R] = report on the
-online-stage log, `docs/REPORT.md` (`python3 -m hacker report`), [B] = `docs/BUGS.md` (error
+online-stage log, `docs/REPORT.md` (`uv run python -m hacker report`), [B] = `docs/BUGS.md` (error
 analysis, built on the hack passport `docs/HACKS.md`), [T] = `tests/bench/README.md`. The report's
 strategy attribution agrees with the passport for all 50 hacks. Token counts differ by definition:
 [B] counts per-solution tokens spent **up to each hack** (1.65M), [R] counts all per-solution tokens
@@ -128,7 +128,7 @@ Pick five rows of `docs/EXPERIMENTS.md`, one sentence each:
 - **Next, already built: measuring on unseen problems.** The 10 online problems are solved, so
   tuning on them overfits [E]. Held-out benchmark `tests/bench/`: 6 made-up problems, 19 wrong
   solutions covering every bug class above, 3 of them marked hard for random tests [T].
-  `python3 -m hacker bench` scores a run with the reference validators and checkers, so a lax
+  `uv run python -m hacker bench` scores a run with the reference validators and checkers, so a lax
   system validator shows up as an error, not a hack. Baseline score: TODO (operator's run).
 - **Next, built and waiting for that measurement** [E]: validator self-checks (explicit bounds
   from the statement via `hacker/probes.py`, the author solution as an oracle, two independent

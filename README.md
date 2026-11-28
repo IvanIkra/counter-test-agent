@@ -11,19 +11,22 @@ All LLM calls go to the contest-provided `Qwen/Qwen3-Coder-Next` (OpenAI-compati
 
 ## Requirements
 
-- Python 3.11+ (standard library only, no packages to install). Recommended: [uv](https://docs.astral.sh/uv/),
-  which uses the pinned version from `.python-version` (3.14) for the system **and** for the Python
-  solutions it runs, so local timings match between machines: prefix every command with `uv run`,
-  e.g. `uv run python -m hacker run --no-submit`. Without uv, plain `python3 -m hacker ...` works too.
-  Some solutions call `sys.set_int_max_str_digits`, which older versions lack: the macOS system
-  `python3` (3.9) fails on them. Point `HACK_PYTHON` at a newer interpreter if `python3` is older.
-- A C++17 compiler (`g++` or `clang++`; a `<bits/stdc++.h>` shim is included for clang)
+- [uv](https://docs.astral.sh/uv/) (recommended), or Python 3.11+. Standard library only, no packages
+  to install. uv uses the version pinned in `.python-version` (3.14) both for the system and for the
+  Python solutions it runs, so local timings and big-integer behaviour match between machines.
+  **Run every command below through `uv run`.**
+  Without uv, replace `uv run python` with `python3`, but check the version: some solutions call
+  `sys.set_int_max_str_digits`, which the macOS system `python3` (3.9) lacks. `HACK_PYTHON` sets the
+  interpreter for the Python solutions; `tests/check_tasks.py` prints which one is used.
+- A C++17 compiler (`g++` or `clang++`; a `<bits/stdc++.h>` shim is included for clang).
 
 ## Setup
 
 ```bash
+brew install uv                      # or: curl -LsSf https://astral.sh/uv/install.sh | sh
+uv run python --version              # downloads the pinned Python on first use
 mkdir -p .secrets && printf '%s' "<team key>" > .secrets/participant.token
-python3 -m hacker fetch              # problem list and limits -> work/problems.json
+uv run python -m hacker fetch        # problem list and limits -> work/problems.json (calls the server)
 ```
 
 Put the problem archive into `tasks/` (the archive has the problem folders at its root:
@@ -38,58 +41,100 @@ tasks/<g>/<g>-<k>.(py|cpp)
 ## Check the setup (no model, no server)
 
 ```bash
-python3 -m py_compile hacker/*.py
-python3 -m hacker --help
-python3 tests/check_tasks.py                              # compile all solutions in tasks/, run them on the samples
-python3 tests/check_tasks.py --tasks tests/fixtures/problems # same on a made-up problem, without the archive
+uv run python -m py_compile hacker/*.py
+uv run python -m hacker --help
+uv run python tests/check_tasks.py                                # all solutions in tasks/ on the samples
+uv run python tests/check_tasks.py --tasks tests/fixtures/problems # a made-up problem, no archive needed
+uv run python tests/check_tasks.py --tasks tests/bench            # the held-out benchmark
 ```
 
-`check_tasks.py` prints one line per solution with the result on each sample (`ok`, `diff`, `RE`,
-`TL`, or a compile error) and fails if a solution does not build or crashes, or if the author's
-solution disagrees with a sample on a problem with a unique answer. Wrong solutions may show `diff`.
+`check_tasks.py` prints the interpreter, then one line per solution with the result on each sample
+(`ok`, `diff`, `RE`, `TL`, or a compile error). It fails if a solution does not build or crashes, or
+if the author's solution disagrees with a sample on a problem with a unique answer; wrong solutions
+may show `diff`. On `tests/bench` it also checks the reference validators, checkers and `meta.json`.
+
+The same checks run in CI (`.github/workflows/ci.yml`, Python 3.14 and 3.11), plus the unit tests:
+
+```bash
+uv run python tests/check_log_format.py   # every logged event is documented in docs/LOG_FORMAT.md
+uv run python tests/test_report.py
+uv run python tests/test_probes.py
+uv run python tests/test_bench.py
+```
 
 ## Run
 
-`fetch`, `run`, `submit`, `watch` and `status` need the team key and call the contest server;
-`status` also calls it to sync progress.
+`fetch`, `run`, `submit`, `watch` and `status` need the team key and call the contest server
+(`status` too, to sync progress); `run` also calls the model. The team shares one key, one model
+quota and one submission rate limit, so only the operator's machine runs them.
 
 ```bash
-python3 -m hacker run                    # all tasks, search + automatic submission
-python3 -m hacker run --groups 3,8       # some tasks only
-python3 -m hacker run --no-submit        # search only, candidates in work/candidates/
-python3 -m hacker submit                 # submit pending candidates once
-python3 -m hacker watch                  # keep submitting new candidates (one machine only)
-python3 -m hacker status                 # 10x5 grid of hacked solutions
-python3 -m hacker passport               # provenance of every confirmed hack -> docs/HACKS.md
-python3 -m hacker report                 # per-strategy tables (hacks, tokens, time) from the log
+uv run python -m hacker run                    # all tasks, search + automatic submission
+uv run python -m hacker run --groups 3,8       # some tasks only
+uv run python -m hacker run --no-submit        # search only, candidates in work/candidates/
+uv run python -m hacker stress --groups 9      # parallel stress with saved generators, no model calls
+uv run python -m hacker verify                 # re-judge saved candidates before submitting
+uv run python -m hacker submit                 # submit pending candidates once
+uv run python -m hacker watch                  # keep submitting new candidates (one machine only)
+uv run python -m hacker status                 # 10x5 grid of hacked solutions
+uv run python -m hacker tlcal                  # judge vs local speed per language, from TL verdicts
+```
+
+Environment overrides: `HACK_SERVER`, `LLM_BASE`, `LLM_MODEL`, `LLM_PARALLEL`, `CXX`, `HACK_PYTHON`,
+`HACK_WORK` (run directory instead of `work/`), `HACK_AGENT=1` (enable the agent strategy),
+`HACK_ONLY=tle_sweep,tle` (run only these strategies).
+
+## Analysis (no model, no server)
+
+```bash
+uv run python -m hacker report                 # per-strategy tables (hacks, tokens, time) from the log
+uv run python -m hacker passport               # provenance of every confirmed hack -> docs/HACKS.md
+uv run python -m hacker bench --work DIR       # score a --no-submit run on tests/bench
 ```
 
 `report` reads `work/log.jsonl` and `work/state.json` by default; `--log`, `--state` and `--out FILE`
 override them (for example a log unpacked from a shared archive). Without a state file the confirmed
-hacks come from `CONFIRMED` events. Try it without any run: `python3 -m hacker report --log tests/sample_log.jsonl`.
+hacks come from `CONFIRMED` events. Try it without any run:
+`uv run python -m hacker report --log tests/sample_log.jsonl`. The online-stage report is
+`docs/REPORT.md`; the log format is `docs/LOG_FORMAT.md`.
 
-Environment overrides: `HACK_SERVER`, `LLM_BASE`, `LLM_MODEL`, `LLM_PARALLEL`, `CXX`, `HACK_PYTHON`.
+`bench` judges every candidate of a run with the reference validator, checker and author solution
+of each benchmark problem, not with the system's own artifacts (see `tests/bench/README.md`).
+`--compare OTHER_DIR` prints the change between two runs, before and after a harness change:
+
+```bash
+HACK_WORK=work-bench uv run python -m hacker run --tasks tests/bench --no-submit   # operator: uses the model
+uv run python -m hacker bench --work work-bench
+```
 
 ## How it works
 
-For every problem Qwen writes three artifacts, each checked before use:
+For every problem Qwen writes three kinds of artifacts, each checked before use; a failing check
+goes back to Qwen as feedback (repair loop):
 
 | Artifact | Self-check |
 |----------|------------|
-| input validator | must accept every sample from the statement |
-| output checker (only if answers are not unique) | must accept the author's output and the sample answers |
+| input validator (two, written independently) | must accept every sample; inputs the two disagree on are settled by the author solution, then by a Qwen arbiter that must quote an explicit constraint; an input on which the author solution crashes or hangs is invalid |
+| output checker (only if answers are not unique), `checker IN OUT ANS` | must accept the author's output and the sample answers, reject an empty output and reject at least 75% of mutated author outputs (`hacker/probes.py`) |
 | random generators (`small` / `edge` / `medium` modes) | at least 5 of 10 outputs must pass the validator |
 
-Then, for every wrong solution not hacked yet, strategies run in rounds with rising temperature:
+Then, for every wrong solution not hacked yet, strategies run in rounds from cheap to expensive,
+with rising temperature:
 
-1. **stress**: random tests from the generators, compared with the author's solution.
-2. **analyze**: Qwen reads the wrong code, explains the bug and proposes concrete inputs.
-3. **targeted**: Qwen writes a generator biased toward the suspected bug, then stress.
-4. **tle**: Qwen writes a worst-case input generator for this specific code; we time it.
-5. **slowest**: fallback; the slowest valid input seen so far (the judge is slower than a laptop).
+1. **cross**: inputs already found for sibling solutions of the same problem (no model calls).
+2. **stress**: random tests from the generators, compared with the author's solution (no model calls).
+3. **analyze**: Qwen reads the wrong code, explains the bug and proposes concrete inputs.
+4. **targeted**: Qwen writes a generator biased toward the suspected bug, then stress.
+5. **tle**: Qwen writes a worst-case input generator for this specific code; we time it.
+6. **tle_sweep** (`HACK_ONLY`): Qwen writes a generator parameterised by (count, size); the harness
+   times a grid of points and keeps the slowest valid input.
+7. **agent** (`HACK_AGENT=1`): a tool-calling loop (try_input, try_generator, profile, stress);
+   off by default because it dominates the hourly input quota.
+8. **slowest**: fallback; the slowest valid input seen so far (the judge is slower than a laptop).
 
 A candidate counts only if the validator accepts it and the wrong solution fails against the
-author's solution (or the checker). The submitter packs one `<id>.in` per solution into a ZIP,
-uploads it, waits for the verdict and feeds rejections back to the search.
+author's solution (or the checker); slow runs are re-timed alone. The submitter packs one
+`<id>.in` per solution into a ZIP, uploads it, waits for the verdict and feeds rejections back to
+the search.
 
-Every step is logged to `work/log.jsonl` for analysis.
+Every step is logged to `work/log.jsonl` (format: `docs/LOG_FORMAT.md`) for analysis.

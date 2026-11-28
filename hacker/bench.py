@@ -1,7 +1,7 @@
 """Benchmark score of a --no-submit run against the REFERENCE validators and checkers.
 
-    HACK_WORK=DIR python3 -m hacker run --tasks tests/bench --no-submit     # operator, uses the model
-    python3 -m hacker bench --tasks tests/bench --work DIR [--compare OTHER_DIR] [--out FILE]
+    HACK_WORK=DIR uv run python -m hacker run --tasks tests/bench --no-submit     # operator, uses the model
+    uv run python -m hacker bench --tasks tests/bench --work DIR [--compare OTHER_DIR] [--out FILE]
 
 For every wrong solution of every benchmark problem the candidate DIR/candidates/<id>.in is judged
 with the problem's own validator.py / checker.py / author solution, never with the artifacts the
@@ -142,7 +142,7 @@ def _counts(rows):
 def to_markdown(rows, art_tokens, work, compare=None):
     out = ["# Benchmark score", "",
            f"Run directory `{Path(work).name}`, judged by the reference validators, checkers and author "
-           "solutions of each problem (`python3 -m hacker bench`).", ""]
+           "solutions of each problem (`uv run python -m hacker bench`).", ""]
     hacked = sum(r["status"] == "hacked" for r in rows)
     out += [f"- Hacked: **{hacked}/{len(rows)}**; invalid candidates: {sum(r['status'] == 'invalid' for r in rows)}; "
             f"valid but not failing: {sum(r['status'] == 'no_fail' for r in rows)}; "

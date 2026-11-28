@@ -1,4 +1,4 @@
-"""Checks for hacker/report.py on made-up logs. Standard library only: python3 tests/test_report.py"""
+"""Checks for hacker/report.py on made-up logs. Standard library only: uv run python tests/test_report.py"""
 import json
 import os
 import shutil

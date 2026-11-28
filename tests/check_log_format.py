@@ -2,7 +2,7 @@
 
 Fails when hacker/*.py writes an event that is not documented, or when the sample log
 (tests/sample_log.jsonl) is missing an event or uses an undocumented one.
-Standard library only: python3 tests/check_log_format.py
+Standard library only: uv run python tests/check_log_format.py
 """
 import json
 import re

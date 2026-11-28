@@ -1,4 +1,4 @@
-"""Checks for hacker/bench.py on the scoring fixture. Standard library only: python3 tests/test_bench.py"""
+"""Checks for hacker/bench.py on the scoring fixture. Standard library only: uv run python tests/test_bench.py"""
 import sys
 from pathlib import Path
 
