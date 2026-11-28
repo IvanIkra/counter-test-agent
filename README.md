@@ -1,13 +1,101 @@
-# hacker: an LLM agent that finds counter-tests for wrong solutions
+# counter-test-agent
 
-Given a problem statement, the author's correct solution and several wrong solutions, the
-system finds valid inputs on which each wrong solution gives a wrong answer, crashes or
-exceeds the time limit, and submits them to the contest server.
+An LLM system that hacks wrong competitive-programming solutions. Given a problem statement, the
+author's correct solution and wrong solutions, it finds valid inputs on which each wrong solution
+gives a wrong answer, crashes or exceeds the time limit, and submits them to the judge, with no
+hand-written tests. Think Codeforces hacks, done by a harness built around a small open model.
 
-Built for the Hack Contest of the HSE Faculty of Computer Science and Avito (November 2026), a team
-competition in building AI agents that hack wrong solutions, like hacks on Codeforces.
+Built in one day by team ¿lasos for the Hack Contest of the HSE Faculty of Computer Science and
+Avito (November 2026). All model calls go to the contest-provided `Qwen/Qwen3-Coder-Next`
+(OpenAI-compatible API).
 
-All LLM calls go to the contest-provided `Qwen/Qwen3-Coder-Next` (OpenAI-compatible API).
+**Qwen writes the tools, the harness proves the hack.** The model never decides that a test works:
+an input counts only after a validator accepts it and the wrong solution actually fails against the
+author's solution or a checker.
+
+## Result
+
+- **50 / 50** wrong solutions hacked on the online stage (10 problems x 5 wrong solutions).
+  Failure types of the confirmed hacks: WA 37, RE 6, TL 7.
+- One of the 30 teams (out of 67) that reached the maximum score. Ties were broken by the time of
+  the last hack; ours came at 17:38, outside the top-20 cut for the final.
+- 731 model calls, 1.44M input + 0.90M output tokens, under a shared quota of ~500k + 500k tokens
+  per rolling hour.
+- Search time per hacked solution: median 2 s, maximum 1200 s.
+
+Full numbers: [`docs/REPORT.md`](docs/REPORT.md). Per-hack provenance (exact test bytes, sha1):
+[`docs/HACKS.md`](docs/HACKS.md). Error analysis: [`docs/BUGS.md`](docs/BUGS.md). Every change
+with its hypothesis and measured result: [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
+
+## Highlights
+
+What produced the 50/50:
+
+- **Self-checked artifacts.** Qwen writes the input validators, output checkers and random
+  generators, and each one must pass a self-check before use: a validator accepts every sample, a
+  checker accepts the author's output and rejects an empty one, at least 5 of 10 generator outputs
+  are valid. A failure goes back to the model with the error message (repair loop).
+- **Strategies from cheap to expensive.** `cross` and `stress` use no model tokens and produced 39
+  of the 50 hacks; `analyze`, `targeted`, `tle`, `tle_sweep` and the `slowest` fallback handle the
+  hard tail.
+- **Honest timing.** Slow candidates are re-timed alone under a global lock, so a TL found under
+  50 parallel processes does not reach the judge unchecked.
+- **Measured, not guessed.** Every step goes to a documented event log
+  ([`docs/LOG_FORMAT.md`](docs/LOG_FORMAT.md)), and `report` turns it into per-strategy hacks,
+  tokens and time.
+
+Added after the online stage, for the final (checked offline only, see the next paragraph):
+
+- Two validators written independently; inputs they disagree on are settled by the author solution,
+  then by a Qwen arbiter that must quote an explicit constraint. An input on which the author
+  solution crashes or hangs is invalid.
+- Checkers must also reject at least 75% of mutated author outputs (`hacker/probes.py`).
+- The statement's numeric bounds go into the validator prompt as a hint (`HACK_BOUNDS=0` turns it
+  off).
+- The judge/local speed factor is calibrated per language from TL verdicts (`tlcal`) and kept in
+  reference-machine units through a short benchmark; Python is pinned with uv.
+- A held-out benchmark of six made-up problems ([`tests/bench/`](tests/bench/README.md)) is scored
+  with reference validators and checkers, so harness changes can be measured on problems the
+  system was not tuned on.
+
+The model API closed when the online stage ended, so none of these has been measured in a real run
+yet, and the benchmark has no baseline score. They are covered by unit tests, offline replays with a
+stubbed model and CI (compile, smoke and unit tests on Python 3.14 and 3.11).
+
+## What we learned
+
+From [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) and [`docs/BUGS.md`](docs/BUGS.md):
+
+- **An easy majority and a hard tail.** Plain random `stress` against the author found 37 hacks.
+  Ten solutions took 92% of the per-solution tokens.
+- **The blocker was rarely the bug itself.** In 8 of those 10 cases the first obstacle was a broken
+  harness artifact: a validator that invented a constraint from the problem's story, one that
+  dropped a guarantee (the judge answered INVALID_TEST), a checker that had to re-solve an "any
+  optimal answer" problem, generators that could not build valid inputs, or a time limit that local
+  timing could not show.
+- **The fixes were in the tools around the model, not in the prompts that look for the bug.**
+  - A testlib-style checker that reads the optimum from the author's answer passed its self-check on
+    the first attempt, after 10 failed attempts of the old kind; 3-3, 3-4 and 3-5 fell within
+    minutes.
+  - A parametric worst-case sweep (`tle_sweep`) found the last TL: the slowest point of the grid
+    was the most queries with the smallest values, not the largest values that Qwen's own worst-case
+    generators aimed at. Locally the wrong solution ran ~3.1 s against 0.7 s for the author.
+  - Asking for code first instead of an explanation cut average output tokens per `tle` call from
+    3326 to 1392 (-58%, on a small sample of calls).
+  - A local Python limit on int-to-str conversion gave false RE verdicts that the judge rejected;
+    solutions now run with `PYTHONINTMAXSTRDIGITS=0`.
+- **Some results were negative.**
+  - The tool-calling agent used 25% of all tokens and found no hacks, so it is opt-in
+    (`HACK_AGENT=1`).
+  - `analyze` (Qwen reads the wrong code and proposes inputs) found 2 hacks in 141 runs.
+  - Generator repair was not confirmed by the log: 2 attempts, 0 passed. Task 7 was unblocked by a
+    freshly written generator instead.
+
+## Team
+
+- IvanIkra: pipeline and strategies, artifact self-checks, TL calibration, hack passport, CI.
+- yps1k: per-strategy report, held-out benchmark and probes, clean-checkout checks, defense
+  materials.
 
 ## Requirements
 
@@ -108,7 +196,7 @@ HACK_WORK=work-bench uv run python -m hacker run --tasks tests/bench --no-submit
 uv run python -m hacker bench --work work-bench
 ```
 
-## How it works
+## How it works (details)
 
 For every problem Qwen writes three kinds of artifacts, each checked before use; a failing check
 goes back to Qwen as feedback (repair loop):
