@@ -7,6 +7,7 @@ python -m hacker submit                      submit pending candidates once
 python -m hacker watch                       keep submitting new candidates every 31 s
 python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker, isolated timing)
 python -m hacker status                      show confirmed / candidates per problem
+python -m hacker passport [--archive]        provenance of every confirmed hack -> docs/HACKS.md
 """
 import argparse
 import threading
@@ -135,6 +136,8 @@ def main():
     ps.add_argument("--workers", type=int, default=6, help="workers per surviving solution")
     ps.add_argument("--seconds", type=int, default=900)
     ps.add_argument("--modes", default="small,edge,medium")
+    pp = sub.add_parser("passport", help="provenance of every confirmed hack -> docs/HACKS.md")
+    pp.add_argument("--archive", action="store_true", help="also build work/evidence.zip")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")
@@ -152,6 +155,9 @@ def main():
         submit.submit_batch(st)
     elif a.cmd == "stress":
         cmd_stress(a)
+    elif a.cmd == "passport":
+        from . import passport
+        passport.main(a.archive)
     elif a.cmd == "watch":
         submit.loop(threading.Event())
     elif a.cmd == "status":
