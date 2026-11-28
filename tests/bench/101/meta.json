@@ -1,0 +1,9 @@
+{
+ "tl": 1.0,
+ "solutions": {
+  "101-1": {"class": "overflow", "expected": "WA", "note": "product stored in 32-bit int"},
+  "101-2": {"class": "small-case logic", "expected": "WA", "note": "ignores the product of the two smallest (negative) numbers"},
+  "101-3": {"class": "small-case logic", "expected": "WA", "note": "answer initialised with 0, wrong when every product is negative"},
+  "101-4": {"class": "complexity TL", "expected": "TL", "note": "all pairs, O(n^2)"}
+ }
+}

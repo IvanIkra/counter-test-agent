@@ -1,0 +1,8 @@
+{
+ "tl": 1.0,
+ "solutions": {
+  "106-1": {"class": "crash on a boundary", "expected": "RE", "note": "visited array sized for indices 0..n_max-1, 1-based access", "hard_for_random": true},
+  "106-2": {"class": "crash on a boundary", "expected": "RE", "note": "recursive walk exceeds the Python recursion limit on a long cycle"},
+  "106-3": {"class": "small-case logic", "expected": "WA", "note": "does not count cycles of length one"}
+ }
+}

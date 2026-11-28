@@ -1,0 +1,8 @@
+{
+ "tl": 1.0,
+ "solutions": {
+  "102-1": {"class": "contradictory input with a defined answer", "expected": "TL", "note": "searches until found, never stops when the answer is -1"},
+  "102-2": {"class": "small-case logic", "expected": "WA", "note": "search bound a + b is below the period lcm(a, b)"},
+  "102-3": {"class": "crash on a boundary", "expected": "RE", "note": "modular inverse assumes gcd(a, b) = 1"}
+ }
+}

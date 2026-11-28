@@ -31,3 +31,5 @@ jobs:
           uv run python -m hacker report --log tests/sample_log.jsonl --state none
       - name: Solutions compile and run on samples (made-up task)
         run: uv run python tests/check_tasks.py --tasks tests/fixtures/problems
+      - name: Benchmark problems compile, reference validators and checkers pass the samples
+        run: uv run python tests/check_tasks.py --tasks tests/bench

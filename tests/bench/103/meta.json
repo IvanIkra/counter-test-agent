@@ -1,0 +1,8 @@
+{
+ "tl": 2.0,
+ "solutions": {
+  "103-1": {"class": "overflow", "expected": "WA", "note": "distances in 32-bit int"},
+  "103-2": {"class": "small-case logic", "expected": "WA", "note": "BFS by number of roads, ignores costs"},
+  "103-3": {"class": "complexity TL", "expected": "TL", "note": "queue-based Bellman-Ford (SPFA); fast on random graphs, exponential-ish on adversarial ones", "hard_for_random": true}
+ }
+}

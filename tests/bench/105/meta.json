@@ -1,0 +1,8 @@
+{
+ "tl": 1.0,
+ "solutions": {
+  "105-1": {"class": "constant-factor TL", "expected": "TL", "note": "synchronised iostream and endl flush per answer; same complexity as the author", "hard_for_random": true, "calibrated": false},
+  "105-2": {"class": "complexity TL", "expected": "TL", "note": "sums every range directly, O(n q)"},
+  "105-3": {"class": "overflow", "expected": "WA", "note": "prefix sums in 32-bit int"}
+ }
+}

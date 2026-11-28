@@ -1,0 +1,9 @@
+{
+ "tl": 1.0,
+ "checker": true,
+ "solutions": {
+  "104-1": {"class": "multi-answer: wrong indices", "expected": "WA", "note": "two pointers on the sorted array print positions in the sorted order"},
+  "104-2": {"class": "small-case logic", "expected": "WA", "note": "may pair a coin with itself when s = 2 * a_i"},
+  "104-3": {"class": "complexity TL", "expected": "TL", "note": "all pairs, O(n^2)"}
+ }
+}
