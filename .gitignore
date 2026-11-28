@@ -4,7 +4,7 @@ work/
 __pycache__/
 *.pyc
 .venv/
-tasks/
-problems.zip
+/tasks/
+/problems.zip
 .DS_Store
-client.py
+/client.py
