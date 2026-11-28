@@ -10,7 +10,7 @@ Correctness matters far more than speed: prefer the most straightforward / brute
 that is obviously correct on small inputs (the inputs we test with are small).
 Handle every special case described in the statement exactly (output format, edge cases, ties).
 Read from stdin, write to stdout. Use Python integers (no overflow).
-Return only one ```python code block.
+Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -22,7 +22,7 @@ and format rule in the statement, and exit with code 1 (after printing the reaso
 Check: number of lines and tokens, integer formats, all value ranges, sizes, and any structural
 guarantees stated (distinctness, connectivity, sortedness, sum limits, etc.).
 If something is not stated, do not restrict it. Allow a trailing newline / trailing spaces.
-Return only one ```python code block.
+Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -40,7 +40,7 @@ guarantees a property that random data rarely has (e.g. "a valid answer exists",
 tournament table), build the input constructively: generate a random underlying object first,
 then derive the input from it.
 Print ONLY the test input to stdout (never the answer or any comments).
-Return only one ```python code block.
+Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -55,7 +55,7 @@ It reads the test input and the contestant output and exits 0 if the output is a
 1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
 compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
 Be robust to malformed output (wrong token count, non-numbers -> exit 1).
-Return one ```python code block.
+Return one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -67,7 +67,7 @@ It reads the test input and the contestant output and exits 0 if the output is a
 1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
 compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
 Be robust to malformed output (wrong token count, non-numbers, empty output -> exit 1).
-Return one ```python code block.
+Return one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -78,7 +78,7 @@ Find the bug. Think about: off-by-one, boundaries (min/max values), overflow of 
 special cases from the statement, wrong formula, wrong output format, uninitialized values,
 precision, and too-slow complexity (time limit {tl} s).
 
-First briefly explain the bug(s) (at most 10 lines).
+First explain the bug(s) in at most 5 short lines.
 Then give up to {n} DIFFERENT concrete inputs that make this solution give a wrong answer, crash or
 exceed the time limit. Each input must satisfy all constraints of the statement.
 Wrap EACH input exactly like this:
@@ -102,7 +102,7 @@ Write a Python 3 random test generator that is biased towards inputs that trigge
 solution (based on your analysis of the code), while still covering random cases.
 Usage: python gen.py SEED  (seed random with SEED). Keep inputs small (brute force must check them
 quickly) unless the bug needs big numbers. Every input MUST satisfy all constraints.
-Return a short explanation of the suspected bug, then one ```python code block.
+Answer format: at most 5 short lines of analysis, then ONE ```python code block. No other text.
 
 PROBLEM STATEMENT:
 {statement}
@@ -117,7 +117,8 @@ TLE_GEN = """Below is a problem and a solution ({language}) that may be too slow
 Analyse its worst-case complexity and write a Python 3 program that prints ONE maximal valid input
 designed to make THIS solution as slow as possible (or blow up recursion depth / memory).
 Respect every constraint of the statement exactly (maximal sizes and values are allowed).
-The generator must finish in a few seconds. Return one ```python code block.
+The generator must finish in a few seconds.
+Answer format: at most 5 short lines of analysis, then ONE ```python code block. No other text.
 
 PROBLEM STATEMENT:
 {statement}
@@ -138,7 +139,7 @@ YOUR CODE:
 {code}
 ```
 
-Fix the code. Keep the same usage. Return only one ```python code block.
+Fix the code. Keep the same usage. Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
 {statement}
@@ -155,7 +156,7 @@ Work in a loop:
 3. Read the observation. If the input was invalid, fix it. If both outputs agree, refine or
    switch hypothesis. Look for: boundaries, overflow, special cases from the statement,
    output format, precision, worst-case complexity, deep recursion.
-Always call a tool; do not just talk. Inputs must satisfy every constraint.
+Always call a tool; keep your own text to one or two sentences per step. Inputs must satisfy every constraint.
 
 PROBLEM STATEMENT:
 {statement}

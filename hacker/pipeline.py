@@ -31,7 +31,11 @@ _timing_lock = threading.Lock()
 MULTI_RE = re.compile(r"любой из них|любую из них|любое из них|выведите любо|выведите люб|если (таких|решений|ответов) несколько|any of them|print any|output any|multiple (possible )?answers", re.I)
 
 
-def ask(prompt, tag, temperature=0.4, max_tokens=4096):
+# Output tokens are the scarce resource (~500k/hour per team), so answers are capped.
+MAX_OUT = 2000
+
+
+def ask(prompt, tag, temperature=0.4, max_tokens=MAX_OUT):
     with _llm_slots:
         return llm.ask(prompt, system=prompts.SYSTEM, tag=tag, temperature=temperature, max_tokens=max_tokens)
 

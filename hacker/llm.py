@@ -109,6 +109,14 @@ def last_python(text):
     """Return the longest fenced code block (models often add small examples)."""
     blocks = code_blocks(text)
     if not blocks:
+        # answer cut by max_tokens: take the unterminated block if it compiles
+        m = re.search(r"```python\n(.*)$", text, re.S)
+        if m:
+            try:
+                compile(m.group(1), "<llm>", "exec")
+                return m.group(1)
+            except SyntaxError:
+                return None
         return None
     return max(blocks, key=len)
 

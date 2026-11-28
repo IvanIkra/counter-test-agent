@@ -95,7 +95,7 @@ class Agent:
                 {"role": "user", "content": prompts.AGENT.format(statement=self.tr.t.statement, language=w.language,
                                                                  source=w.source, tl=self.tr.t.tl)}]
         for step in range(self.max_steps):
-            msg = llm.chat_tools(msgs, TOOLS, temperature=self.temperature, tag=f"{self.sid}:agent")
+            msg = llm.chat_tools(msgs, TOOLS, temperature=self.temperature, max_tokens=1500, tag=f"{self.sid}:agent")
             calls = msg.get("tool_calls") or []
             msgs.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls} if calls
                         else {"role": "assistant", "content": msg.get("content") or ""})
