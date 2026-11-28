@@ -4,6 +4,9 @@ Given a problem statement, the author's correct solution and several wrong solut
 system finds valid inputs on which each wrong solution gives a wrong answer, crashes or
 exceeds the time limit, and submits them to the contest server.
 
+Built for the Hack Contest of the HSE Faculty of Computer Science and Avito (November 2026), a team
+competition in building AI agents that hack wrong solutions, like hacks on Codeforces.
+
 All LLM calls go to the contest-provided `Qwen/Qwen3-Coder-Next` (OpenAI-compatible API).
 
 ## Requirements
