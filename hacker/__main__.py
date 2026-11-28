@@ -9,6 +9,7 @@ python -m hacker verify [--groups 1,2]       re-judge saved candidates (checker,
 python -m hacker status                      show confirmed / candidates per problem
 python -m hacker passport [--archive]        provenance of every confirmed hack -> docs/HACKS.md
 python -m hacker report [--log P] [--state P] [--out F]   per-strategy tables for the defense
+python -m hacker tlcal                       judge vs local speed per language -> work/tl_calibration.json
 """
 import argparse
 import threading
@@ -143,6 +144,7 @@ def main():
     rp.add_argument("--log", default=str(config.WORK / "log.jsonl"))
     rp.add_argument("--state", default=str(config.WORK / "state.json"))
     rp.add_argument("--out", default="", help="write Markdown to this file instead of stdout")
+    sub.add_parser("tlcal", help="judge vs local speed per language from TL submissions")
     sub.add_parser("submit")
     sub.add_parser("watch", help="keep submitting new candidates every 31 s")
     sub.add_parser("status")
@@ -166,6 +168,9 @@ def main():
     elif a.cmd == "report":
         from . import report
         report.run(a.log, a.state, a.out)
+    elif a.cmd == "tlcal":
+        from . import tlcal
+        tlcal.main()
     elif a.cmd == "watch":
         submit.loop(threading.Event())
     elif a.cmd == "status":

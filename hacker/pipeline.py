@@ -109,6 +109,22 @@ def tl_distrust():
     return set(json.loads(f.read_text())) if f.exists() else set()
 
 
+_speed = None
+
+
+def judge_speed(language):
+    """How many times slower the judge runs `language` than this machine (hacker/tlcal.py).
+    A local time above threshold * 1.15 / speed counts as TL."""
+    global _speed
+    if _speed is None:
+        from .tlcal import DEFAULT_SPEED
+        f = config.WORK / "tl_calibration.json"
+        _speed = dict(DEFAULT_SPEED)
+        if f.exists():
+            _speed.update(json.loads(f.read_text()))
+    return float(_speed.get(language, 1.0))
+
+
 def ask(prompt, tag, temperature=0.4, max_tokens=MAX_OUT):
     with _llm_slots:
         return llm.ask(prompt, system=prompts.SYSTEM, tag=tag, temperature=temperature, max_tokens=max_tokens)
@@ -471,7 +487,8 @@ class TaskRunner:
             # Timing under parallel load is noisy: re-time this input alone.
             with _timing_lock:
                 r = runner.run(argv, inp, timeout=max(thr * 2.5, 3))
-            need = thr * 2.0 if sid in tl_distrust() else thr * 1.15
+            # distrusted: the judge already refused TL candidates of this solution
+            need = thr * 2.0 if sid in tl_distrust() else thr * 1.15 / judge_speed(self.wrong[sid][0].language)
             if r.status == "TL" or r.secs > need:
                 return None if self._author_fails(sid, inp) else f"TL({r.secs:.2f}s)"
             # The judge machine is usually slower than a laptop: remember the slowest valid input.
