@@ -196,6 +196,10 @@ Both arguments are floats in [0, 1].
 - SIZE_FRACTION scales the MAGNITUDE / LENGTH of each value: 1.0 = maximal values / longest numbers or strings.
 If the statement limits the total input size (bytes / total length), the output must ALWAYS respect it:
 when both fractions are high, reduce the count so the input fits.
+Corner (1.0, 0.0) is important: the MAXIMUM NUMBER of the SMALLEST valid values (e.g. single-digit
+numbers or 1-character strings), as many as the count AND size limits allow (fill the size limit).
+The generator must finish in under 5 seconds for every argument pair: build output with
+"\n".join(...) / sys.stdout.write, never call str() on huge integers inside loops.
 Fill values in a way that is hard for the solution below (e.g. values that hit its slow paths),
 but every input must satisfy all constraints. Print ONE test.
 START your answer with ONE ```python code block, then at most 2 lines of text.
