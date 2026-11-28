@@ -99,7 +99,7 @@ class TaskRunner:
         code, fb = None, ""
         for i in range(tries):
             if code and fb:
-                prompt = prompts.REPAIR.format(what="output checker (usage: python checker.py INPUT_FILE OUTPUT_FILE)",
+                prompt = prompts.REPAIR.format(what="output checker (usage: python checker.py INPUT_FILE OUTPUT_FILE ANSWER_FILE)",
                                                statement=self.t.statement, code=code, feedback=fb)
             elif forced:
                 prompt = prompts.CHECKER_FORCED.format(statement=self.t.statement)
@@ -158,12 +158,16 @@ class TaskRunner:
                 return True
         return False
 
-    def _check_with(self, checker, inp, out):
+    def _check_with(self, checker, inp, out, ans=None):
+        """testlib-style: checker INPUT OUTPUT ANSWER, ANSWER = author's output on INPUT."""
+        if ans is None:
+            ans = runner.run(self.correct, inp, 10).out
         with tempfile.TemporaryDirectory() as td:
-            fi, fo = Path(td, "in"), Path(td, "out")
+            fi, fo, fa = Path(td, "in"), Path(td, "out"), Path(td, "ans")
             fi.write_text(inp)
             fo.write_text(out)
-            r = runner.run(checker + [str(fi), str(fo)], "", 20)
+            fa.write_text(ans)
+            r = runner.run(checker + [str(fi), str(fo), str(fa)], "", 20)
             self._last_check_err = "Checker stderr/stdout:\n" + (r.err or r.out)
             return r.status == "OK"
 
@@ -226,10 +230,10 @@ class TaskRunner:
         if ref.status != "OK":
             return None  # author solution failed: input is probably invalid
         if self.checker:
-            if self._check_with(self.checker, inp, r.out):
+            if self._check_with(self.checker, inp, r.out, ref.out):
                 return None
             # guard against a buggy checker: it must accept the author's output on this input
-            return "WA" if self._check_with(self.checker, inp, ref.out) else None
+            return "WA" if self._check_with(self.checker, inp, ref.out, ref.out) else None
         if self.no_trusted_wa:
             return None
         return None if runner.same_output(r.out, ref.out) else "WA"

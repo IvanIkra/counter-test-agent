@@ -58,10 +58,11 @@ CHECKER = """Decide whether the problem below has a UNIQUE correct output for ev
 (ignoring whitespace and letter case of words like YES/NO).
 If it is unique, reply with the single word UNIQUE and nothing else.
 Otherwise (the statement allows "any" of several answers, or real-number answers with tolerance)
-write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE`.
-It reads the test input and the contestant output and exits 0 if the output is a correct answer,
-1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
-compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
+write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE ANSWER_FILE`.
+ANSWER_FILE is the jury's correct output for this input. Exit 0 if OUTPUT_FILE is a correct answer,
+1 otherwise. Verify the contestant's answer against the input (simulate / check the construction),
+and take optimal values (minimum cost, maximum count, ...) from ANSWER_FILE instead of computing
+them yourself: the contestant's answer must be valid and exactly as good as the jury's.
 Be robust to malformed output (wrong token count, non-numbers -> exit 1).
 Return one ```python code block, no explanation.
 
@@ -70,10 +71,11 @@ PROBLEM STATEMENT:
 """
 
 CHECKER_FORCED = """The problem below allows SEVERAL correct outputs (or real-number answers with tolerance).
-Write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE`.
-It reads the test input and the contestant output and exits 0 if the output is a correct answer,
-1 otherwise. Verify the answer fully against the input (do not compare with a fixed answer);
-compute what is needed yourself (e.g. the optimal value) with a simple correct algorithm.
+Write a Python 3 checker: usage `python checker.py INPUT_FILE OUTPUT_FILE ANSWER_FILE`.
+ANSWER_FILE is the jury's correct output for this input. Exit 0 if OUTPUT_FILE is a correct answer,
+1 otherwise. Verify the contestant's answer against the input (simulate / check the construction),
+and take optimal values (minimum cost, maximum count, ...) from ANSWER_FILE instead of computing
+them yourself: the contestant's answer must be valid and exactly as good as the jury's.
 Be robust to malformed output (wrong token count, non-numbers, empty output -> exit 1).
 Return one ```python code block, no explanation.
 
