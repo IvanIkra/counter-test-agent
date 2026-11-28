@@ -12,6 +12,7 @@ For each task:
      crashes / exceeds the time threshold / gives an answer the checker rejects.
      It is saved to work/candidates/<id>.in for the submitter.
 """
+import hashlib
 import json
 import os
 import random
@@ -75,6 +76,10 @@ class TaskRunner:
         self.correct = runner.build(task.correct.source, task.correct.language, self.bin)
         self.wrong = {w.id: (w, runner.build(w.source, w.language, self.bin)) for w in task.wrong}
         self.validators, self.gens, self.checker = [], [], None
+        self.alt_validator = None  # second, independent validator: reconciled, then a second opinion on candidates
+        self._disputes = {}        # sha1 of a candidate the two validators disagree on -> valid (arbiter answer)
+        self._dispute_lock = threading.Lock()
+        self.oracle_rejects = {}   # sid -> inputs the validator accepted but the author solution failed on
         self.no_trusted_wa = False
         self._last_check_err = ""
         self.stamp = time.strftime("%H%M%S")
@@ -93,18 +98,116 @@ class TaskRunner:
             return True
         return all(runner.run(v, inp, 10).status == "OK" for v in self.validators)
 
-    def build_validator(self, tries=3):
+    def _new_validator(self, role, tries):
+        base = 0.2 if role == "primary" else 0.6
         for i in range(tries):
-            code = llm.last_python(ask(prompts.VALIDATOR.format(statement=self.t.statement), f"{self.t.group}:validator", 0.2 + 0.3 * i))
+            code = llm.last_python(ask(prompts.VALIDATOR.format(statement=self.t.statement), f"{self.t.group}:validator",
+                                       min(base + 0.3 * i, 1.0)))
             if not code:
                 continue
-            v = self._py(f"validator_{self.stamp}_{i}.py", code)
+            v = self._py(f"validator_{self.stamp}_{role}_{i}.py", code)
             ok = all(runner.run(v, s_in, 10).status == "OK" for s_in, _ in self.samples)
-            log_event("artifact", group=self.t.group, kind="validator", attempt=i, accepts_samples=ok)
+            log_event("artifact", group=self.t.group, kind="validator", role=role, attempt=i, accepts_samples=ok)
             if ok:
-                self.validators = [v]
-                return
-        log_event("artifact_missing", group=self.t.group, kind="validator")
+                return v
+        return None
+
+    def build_validator(self, tries=3):
+        """Primary validator plus one independent alternative (a single extra attempt).
+
+        Only one validator is ever active: several in self.validators would mean their intersection,
+        and an over-strict validator costs hacks while a lax one only costs submissions."""
+        with ThreadPoolExecutor(2) as ex:
+            fp = ex.submit(self._new_validator, "primary", tries)
+            fa = ex.submit(self._new_validator, "alt", 1)
+            primary, alt = fp.result(), fa.result()
+        if not primary and not alt:
+            log_event("artifact_missing", group=self.t.group, kind="validator")
+            return
+        self.validators = [primary or alt]
+        self.alt_validator = alt if primary else None
+
+    def _arbitrate(self, inp, rejecting):
+        """Ask Qwen whether a disputed input is valid. True / False, or None if the answer is unclear."""
+        reason = runner.run(rejecting, inp, 10)
+        cut = 1500
+        text = ask(prompts.VALIDATOR_ARBITER.format(
+            reason=(reason.err or reason.out or "(no message)")[-400:], size=len(inp.encode()),
+            cut=", first 1500 shown" if len(inp) > cut else "", input=inp[:cut], statement=self.t.statement),
+            f"{self.t.group}:validator_arbiter", 0.1, max_tokens=300)
+        line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "").upper()
+        if line.startswith("INVALID") and '"' in line:
+            return False  # a quoted explicit constraint is required to call an input invalid
+        if line.startswith("VALID") or line.startswith("INVALID"):
+            return True
+        return None
+
+    def reconcile_validators(self, seeds=6, max_ask=3):
+        """Run both validators on samples and generator outputs; settle disagreements by the author
+        solution (crash or hang = invalid input, no model call) and then by Qwen with the explicit-only
+        rule. The validator that is right more often stays active."""
+        alt = self.alt_validator
+        if not alt or not self.validators:
+            return
+        prim = self.validators[0]
+        pool, seen = [s for s, _ in self.samples], set()
+        for g in self.gens:
+            for mode in ("small", "edge", "medium"):
+                for seed in range(1, seeds + 1):
+                    r = runner.run(g, "", 10, args=[str(seed), mode])
+                    if r.status == "OK" and r.out.strip():
+                        pool.append(r.out)
+        dis = []
+        for inp in pool:
+            if inp in seen:
+                continue
+            seen.add(inp)
+            a = runner.run(prim, inp, 10).status == "OK"
+            b = runner.run(alt, inp, 10).status == "OK"
+            if a != b:
+                dis.append((inp, a))
+        score, oracle, asked = {"primary": 0, "alt": 0}, 0, 0
+        for inp, prim_ok in sorted(dis, key=lambda d: len(d[0]))[:2 * max_ask]:  # smallest disputed inputs
+            ref = runner.run(self.correct, inp, timeout=max(self.t.tl_threshold * 5, 10))
+            if ref.status != "OK":
+                valid, oracle = False, oracle + 1
+            elif asked < max_ask:
+                valid, asked = self._arbitrate(inp, alt if prim_ok else prim), asked + 1
+                if valid is None:
+                    continue
+            else:
+                continue
+            score["primary" if prim_ok == valid else "alt"] += 1
+        chosen = "alt" if score["alt"] > score["primary"] else "primary"
+        if chosen == "alt":
+            self.validators, self.alt_validator = [alt], prim
+        log_event("artifact", group=self.t.group, kind="validator_pair", inputs=len(seen), disagreements=len(dis),
+                  oracle_invalid=oracle, asked=asked, score_primary=score["primary"], score_alt=score["alt"],
+                  chosen=chosen)
+
+    def _alt_disputes(self, inp, max_calls=5):
+        """Second opinion on a candidate. Generator outputs rarely reach the inputs a lax validator lets
+        through; candidates of the hacking strategies do. True = the other validator rejects it and the
+        arbiter (explicit constraints only) agrees, so the candidate is dropped."""
+        alt = self.alt_validator
+        if not alt or runner.run(alt, inp, 10).status == "OK":
+            return False
+        key = hashlib.sha1(inp.encode()).hexdigest()
+        with self._dispute_lock:
+            if key not in self._disputes:
+                if len(self._disputes) >= max_calls:
+                    return False  # model budget for disputes spent: trust the active validator
+                self._disputes[key] = self._arbitrate(inp, alt) is not False
+                log_event("validator_dispute", group=self.t.group, valid=self._disputes[key], bytes=len(inp))
+            return not self._disputes[key]
+
+    def _author_fails(self, sid, inp):
+        """Author solution as an oracle: if it crashes or hangs, the input is invalid (lax validator)."""
+        ref = runner.run(self.correct, inp, timeout=max(self.t.tl_threshold * 5, 10))
+        if ref.status == "OK":
+            return False
+        self.oracle_rejects[sid] = self.oracle_rejects.get(sid, 0) + 1
+        return True
 
     def multi_answer_hint(self):
         """Cheap deterministic signals that several outputs can be correct."""
@@ -230,6 +333,10 @@ class TaskRunner:
     # ---------- judging ----------
     def judge(self, sid, inp):
         """Return verdict string if the wrong solution fails on inp (and inp is valid), else None."""
+        v = self._judge(sid, inp)
+        return None if v and self._alt_disputes(inp) else v
+
+    def _judge(self, sid, inp):
         if not inp.strip() or len(inp.encode()) > 15 * 1024 * 1024:
             return None
         if not self.valid(inp):
@@ -243,15 +350,16 @@ class TaskRunner:
                 r = runner.run(argv, inp, timeout=max(thr * 2.5, 3))
             need = thr * 2.0 if sid in tl_distrust() else thr * 1.15
             if r.status == "TL" or r.secs > need:
-                return f"TL({r.secs:.2f}s)"
+                return None if self._author_fails(sid, inp) else f"TL({r.secs:.2f}s)"
             # The judge machine is usually slower than a laptop: remember the slowest valid input.
             if r.secs > thr * 0.4 and r.secs > self.slowest.get(sid, (0, ""))[0]:
                 self.slowest[sid] = (r.secs, inp)
         if r.status == "RE":
-            return "RE"
+            return None if self._author_fails(sid, inp) else "RE"
         ref = runner.run(self.correct, inp, timeout=max(thr * 5, 10))
         if ref.status != "OK":
-            return None  # author solution failed: input is probably invalid
+            self.oracle_rejects[sid] = self.oracle_rejects.get(sid, 0) + 1
+            return None  # author solution failed: the input is invalid
         if self.checker:
             if self._check_with(self.checker, inp, r.out, ref.out):
                 return None
@@ -485,8 +593,10 @@ class TaskRunner:
         if sid not in self.hacked and sid in self.slowest:
             # Budget exhausted without a sure hack: offer the slowest valid input as a long shot.
             secs, inp = self.slowest[sid]
-            self.found(sid, inp, f"TL?(local {secs:.2f}s)", "slowest")
-        log_event("attack_done", id=sid, hacked=sid in self.hacked, rounds=rnd + 1, secs=round(time.time() - start))
+            if not self._author_fails(sid, inp) and not self._alt_disputes(inp):
+                self.found(sid, inp, f"TL?(local {secs:.2f}s)", "slowest")
+        log_event("attack_done", id=sid, hacked=sid in self.hacked, rounds=rnd + 1, secs=round(time.time() - start),
+                  oracle_rejects=self.oracle_rejects.get(sid, 0))
 
     def _confirmed(self, sid):
         st = config.WORK / "state.json"
@@ -506,7 +616,7 @@ class TaskRunner:
     def save_artifacts(self):
         (self.dir / "artifacts.json").write_text(json.dumps({
             "validators": self.validators, "gens": self.gens, "checker": self.checker,
-            "no_trusted_wa": self.no_trusted_wa}, indent=1))
+            "alt_validator": self.alt_validator, "no_trusted_wa": self.no_trusted_wa}, indent=1))
 
     def load_artifacts(self):
         f = self.dir / "artifacts.json"
@@ -523,6 +633,8 @@ class TaskRunner:
         a = json.loads(f.read_text())
         self.validators, self.gens, self.checker = a["validators"], a["gens"], a["checker"]
         self.no_trusted_wa = a.get("no_trusted_wa", False)
+        alt = a.get("alt_validator")
+        self.alt_validator = alt if alt and Path(alt[-1]).exists() else None
         return True
 
     def verify_candidates(self):
@@ -557,6 +669,7 @@ class TaskRunner:
                 fv.result()
                 fc.result()
             self.build_generators()
+            self.reconcile_validators()
             self.save_artifacts()
         todo = [sid for sid in self.wrong if sid not in self.hacked]
         with ThreadPoolExecutor(len(todo) or 1) as ex:

@@ -28,7 +28,7 @@ One JSON object per line, appended by `hacker/log.py:log_event`:
 - `group`: problem number as a string, `"1"` ... `"10"`.
 - `id`: wrong solution `"<group>-<k>"`, for example `"4-2"`.
 - `tag` (model calls): `"<group>:<artifact>"` for per-problem artifacts
-  (`validator`, `checker`, `gen`, `gen_repair`) or `"<group>-<k>:<strategy>"` for per-solution work
+  (`validator`, `validator_arbiter`, `checker`, `gen`, `gen_repair`) or `"<group>-<k>:<strategy>"` for per-solution work
   (`analyze`, `targeted`, `tle`, `tle_repair`, `tle_debug`, `tle_sweep`, `tle_sweep_repair`, `agent`).
 
 ## Strategy names
@@ -54,9 +54,10 @@ One JSON object per line, appended by `hacker/log.py:log_event`:
 
 | Event | Fields | Meaning |
 |-------|--------|---------|
-| `artifact` | `group`, `kind`, and per kind: validator `attempt`, `accepts_samples`; checker `unique` (true = no checker needed) or `attempt`, `self_check`, or `reused`, `self_check`; gen `attempt`, `repair`, `valid_of_10` | One artifact attempt and its self-check result. |
+| `artifact` | `group`, `kind`, and per kind: validator `role` (`primary` / `alt`, missing in older logs), `attempt`, `accepts_samples`; validator_pair `inputs`, `disagreements`, `oracle_invalid`, `asked`, `score_primary`, `score_alt`, `chosen` (which validator stays active after the two were compared); checker `unique` (true = no checker needed) or `attempt`, `self_check`, or `reused`, `self_check`; gen `attempt`, `repair`, `valid_of_10` | One artifact attempt and its self-check result. |
 | `artifact_missing` | `group`, `kind`, optional `forced` | No working artifact after all attempts. `forced` checker missing means WA verdicts are not trusted for this problem. |
 | `artifacts_reused` | `group`, `gens`, `checker` | Artifacts loaded from an earlier run, no model calls. |
+| `validator_dispute` | `group`, `valid`, `bytes` | A candidate accepted by the active validator was rejected by the other one; `valid` is the arbiter's answer (false = the candidate was dropped). At most 5 per problem and run. |
 | `warn` | `group`, `msg` | For example the author's output differs from the sample (several answers possible). |
 
 ### Search (per wrong solution)
@@ -68,7 +69,7 @@ One JSON object per line, appended by `hacker/log.py:log_event`:
 | `sweep_point` | `id`, `count`, `size`, `secs`, `bytes` | One point of the `tle_sweep` grid and its local running time. |
 | `agent_step` | `id`, `step`, `tool`, `fails` | One tool call of the agent strategy. |
 | `agent_error` | `id`, `error` | The agent strategy crashed. |
-| `attack_done` | `id`, `hacked`, `rounds`, `secs` | End of the search for one solution in one run. `secs` is the search time in that run. |
+| `attack_done` | `id`, `hacked`, `rounds`, `secs`, `oracle_rejects` (newer logs) | End of the search for one solution in one run. `secs` is the search time in that run; `oracle_rejects` counts inputs the validator accepted but the author solution crashed or hung on (a sign of a lax validator). |
 | `verify_ok` | `id`, `verdict` | `hacker verify`: a stored candidate still fails. |
 | `verify_drop` | `id`, `old` | `hacker verify`: a stored candidate no longer fails (for example noisy TL) and was moved to `work/discarded/`. |
 | `task_error` | `group`, `error` | The run for one problem crashed (for example a compile error). |

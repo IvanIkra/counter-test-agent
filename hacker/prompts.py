@@ -212,3 +212,26 @@ SOLUTION TO SLOW DOWN ({language}):
 {source}
 ```
 """
+
+VALIDATOR_ARBITER = """Two input validators for the problem below disagree on this input.
+One of them rejects it with the message shown. Decide whether the input is VALID.
+
+The input is INVALID only if it breaks a constraint or guarantee that is EXPLICITLY written in the
+statement (value ranges, sizes, format, "it is guaranteed that ..."). Constraints that only seem
+implied by the story do not count: if the statement says what to print for contradictory,
+impossible or ambiguous data, such inputs are VALID.
+
+Answer with exactly one line:
+INVALID: "<the exact constraint quoted from the statement>" - <how the input breaks it>
+or
+VALID
+
+REJECTING VALIDATOR SAYS:
+{reason}
+
+INPUT ({size} bytes{cut}):
+{input}
+
+PROBLEM STATEMENT:
+{statement}
+"""
