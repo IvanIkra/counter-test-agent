@@ -76,6 +76,17 @@ def test_passport_attribution():
         assert data["hacks"]["1-1"]["source"] == "log"
 
 
+def test_saved_passport_attribution():
+    """Shared archives carry passport.json instead of outbox/: it is used for attribution too."""
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        shutil.copy(SAMPLE, work / "log.jsonl")
+        (work / "passport.json").write_text(json.dumps({"hacks": [{"id": "1-2", "strategy": "stress:edge"}]}))
+        data = report.build(work / "log.jsonl", None)
+        assert data["hacks"]["1-2"]["source"] == "passport"
+        assert data["hacks"]["1-1"]["source"] == "log"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

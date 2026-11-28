@@ -119,17 +119,23 @@ def _passport_on(work_dir):
 
 
 def passport_rows(log_path):
-    """Hack passport rows by id, or {} when there is no submission archive next to the log."""
+    """Hack passport rows by id: rebuilt from the submission archive (outbox/ next to the log), else
+    the saved passport.json next to the log, else {}."""
     work_dir = Path(log_path).parent
-    if Path(log_path).name != "log.jsonl" or not (work_dir / "outbox").is_dir():
-        return {}
-    try:
-        with _passport_on(work_dir) as passport:
-            rows, _ = passport.build()
-    except Exception as e:  # the archive may be partial; the log rule still works
-        print(f"note: hack passport unavailable ({e!r}), using the log only")
-        return {}
-    return {r["id"]: r for r in rows}
+    if Path(log_path).name == "log.jsonl" and (work_dir / "outbox").is_dir():
+        try:
+            with _passport_on(work_dir) as passport:
+                rows, _ = passport.build()
+            return {r["id"]: r for r in rows}
+        except Exception as e:  # the archive may be partial; fall through
+            print(f"note: hack passport unavailable ({e!r})")
+    saved = work_dir / "passport.json"
+    if saved.exists():
+        try:
+            return {r["id"]: r for r in json.loads(saved.read_text()).get("hacks", [])}
+        except (ValueError, AttributeError, KeyError, TypeError):
+            pass
+    return {}
 
 
 def attribute(recs, confirmed, log_path):
@@ -311,8 +317,10 @@ def to_markdown(data, log_path):
     rows, total = [], 0
     for t, group in _group_by_time(timed):
         total += len(group)
+        per = Counter(h["base"] for h in group)
         rows.append([_fmt_t(t, with_date), ", ".join(h["id"] for h in group),
-                     ", ".join(f"`{h['base']}`" for h in group), total])
+                     ", ".join(f"`{k}` x{v}" for k, v in sorted(per.items(), key=lambda kv: _strategy_key(kv[0]))),
+                     total])
     out += _table(["Confirmed at", "Solutions", "Strategies", "Total"], rows)
     untimed = sorted((h["id"] for h in hacks.values() if not h["confirmed_at"]), key=_sid_key)
     if untimed:
@@ -331,10 +339,18 @@ def to_markdown(data, log_path):
     rows.append(["gen (>= 5/10 valid)", len(g), sum(1 for r in g if (r.get("valid_of_10") or 0) >= 5),
                  sum(1 for r in recs if r["event"] == "artifact_missing" and r.get("kind") == "gen")])
     out += _table(["Artifact", "Attempts", "Passed", "Missing after all attempts"], rows)
-    unique = sum(1 for r in art if r.get("kind") == "checker" and r.get("unique") is True)
-    repaired = sum(1 for r in g if (r.get("repair") or 0) > 0 and (r.get("valid_of_10") or 0) >= 5)
-    out += ["", f"Problems judged to have a unique answer (no checker): {unique}. "
-                f"Generators that passed only after a feedback repair: {repaired}. "
+    last = {}
+    for r in recs:
+        if r["event"] == "artifact" and r.get("kind") == "checker":
+            last[r.get("group")] = "unique answer" if r.get("unique") is True else (
+                "checker passed" if r.get("self_check") else last.get(r.get("group"), "checker failed"))
+        elif r["event"] == "artifact_missing" and r.get("kind") == "checker":
+            last[r.get("group")] = "no checker, WA not trusted" if r.get("forced") else "no checker"
+    decided = Counter(last.values())
+    rep = [r for r in g if (r.get("repair") or 0) > 0]
+    out += ["", "Last checker decision per problem: "
+                + (", ".join(f"{v} {k}" for k, v in sorted(decided.items())) or "none") + ". "
+                f"Generator repair attempts: {len(rep)}, passed: {sum(1 for r in rep if (r.get('valid_of_10') or 0) >= 5)}. "
                 f"Artifact sets reused from earlier runs: {sum(1 for r in recs if r['event'] == 'artifacts_reused')}."]
     return "\n".join(out) + "\n"
 
