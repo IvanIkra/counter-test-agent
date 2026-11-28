@@ -26,7 +26,23 @@ tasks/<g>/<g>-correct.(py|cpp)
 tasks/<g>/<g>-<k>.(py|cpp)
 ```
 
+## Check the setup (no model, no server)
+
+```bash
+python3 -m py_compile hacker/*.py
+python3 -m hacker --help
+python3 tests/check_tasks.py                              # compile all solutions in tasks/, run them on the samples
+python3 tests/check_tasks.py --tasks tests/fixtures/tasks # same on a made-up problem, without the archive
+```
+
+`check_tasks.py` prints one line per solution with the result on each sample (`ok`, `diff`, `RE`,
+`TL`, or a compile error) and fails if a solution does not build or crashes, or if the author's
+solution disagrees with a sample on a problem with a unique answer. Wrong solutions may show `diff`.
+
 ## Run
+
+`fetch`, `run`, `submit`, `watch` and `status` need the team key and call the contest server;
+`status` also calls it to sync progress.
 
 ```bash
 python3 -m hacker run                    # all tasks, search + automatic submission
