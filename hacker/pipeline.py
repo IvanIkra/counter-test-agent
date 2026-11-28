@@ -299,6 +299,20 @@ class TaskRunner:
         log_event("strategy_miss", id=sid, strategy="agent")
         return False
 
+    def cross(self, sid):
+        """Zero-cost strategy: wrong solutions of one task often share bugs, so try every input
+        already found for sibling solutions (submitted or discarded) against this one."""
+        pool = []
+        for d in (CAND, config.WORK / "discarded"):
+            if d.exists():
+                pool += [f for f in d.glob(f"{self.t.group}-*.in") if f.stem != sid]
+        for f in pool:
+            v = self.judge(sid, f.read_text())
+            if v:
+                self.found(sid, f.read_text(), v, f"cross:{f.stem}")
+                return True
+        return False
+
     def attack(self, sid):
         start = time.time()
         rnd = 0
@@ -309,6 +323,8 @@ class TaskRunner:
                 time.sleep(10)  # submitter will discard sid from self.hacked if the judge rejects it
                 continue
             temp = min(0.2 + 0.25 * rnd, 1.0)
+            if self.cross(sid):
+                break
             if self.stress(sid, self.gens, 20 if rnd == 0 else 40):
                 break
             if self.analyze(sid, temp):

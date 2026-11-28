@@ -21,7 +21,11 @@ It reads the whole test from stdin and must exit with code 0 if the input satisf
 and format rule in the statement, and exit with code 1 (after printing the reason to stderr) otherwise.
 Check: number of lines and tokens, integer formats, all value ranges, sizes, and any structural
 guarantees stated (distinctness, connectivity, sortedness, sum limits, etc.).
-If something is not stated, do not restrict it. Allow a trailing newline / trailing spaces.
+Check ONLY constraints that are EXPLICITLY written in the input format / constraints section.
+Do NOT add constraints that only seem implied by the story (e.g. "a floor number cannot exceed the
+number of floors", "the data must be consistent"): if the statement says what to print for
+contradictory, impossible or ambiguous data, such inputs ARE valid and must be accepted.
+Allow a trailing newline / trailing spaces.
 Return only one ```python code block, no explanation.
 
 PROBLEM STATEMENT:
@@ -35,7 +39,9 @@ Usage: python gen.py SEED MODE
          "edge"  -> inputs built around boundaries: minimal values, maximal values from the constraints,
                     equal elements, zeros/ones, degenerate structures, values near 2^31 / 2^63 if allowed;
          "medium"-> moderate sizes (up to ~200 elements) with random values over the full allowed range.
-Every generated input MUST satisfy all constraints of the statement exactly. If the statement
+Every generated input MUST satisfy all EXPLICIT constraints of the statement exactly. Do not
+add story-implied restrictions; if the statement defines an output for contradictory/impossible
+data, generate such inputs often too. If the statement
 guarantees a property that random data rarely has (e.g. "a valid answer exists", a tree, a valid
 tournament table), build the input constructively: generate a random underlying object first,
 then derive the input from it.

@@ -56,7 +56,7 @@ def run(argv, inp: str, timeout: float, args=()):
     t0 = time.time()
     try:
         p = subprocess.run(list(argv) + list(args), input=inp.encode(), capture_output=True,
-                           timeout=timeout, env={**os.environ, "PYTHONHASHSEED": "0"})
+                           timeout=timeout, env={**os.environ, "PYTHONHASHSEED": "0", "PYTHONINTMAXSTRDIGITS": "0"})
     except subprocess.TimeoutExpired as e:
         return Result("TL", (e.stdout or b"").decode("utf-8", "replace"), "", time.time() - t0)
     secs = time.time() - t0
