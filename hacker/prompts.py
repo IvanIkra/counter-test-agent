@@ -113,7 +113,7 @@ Write a Python 3 random test generator that is biased towards inputs that trigge
 solution (based on your analysis of the code), while still covering random cases.
 Usage: python gen.py SEED  (seed random with SEED). Keep inputs small (brute force must check them
 quickly) unless the bug needs big numbers. Every input MUST satisfy all constraints.
-Answer format: at most 5 short lines of analysis, then ONE ```python code block. No other text.
+Answer format: START your answer with ONE ```python code block (put your reasoning in short code comments), then at most 2 lines of text.
 
 PROBLEM STATEMENT:
 {statement}
@@ -135,7 +135,7 @@ Analyse its worst-case complexity and write a Python 3 program that prints ONE m
 designed to make THIS solution as slow as possible (or blow up recursion depth / memory).
 Respect every constraint of the statement exactly (maximal sizes and values are allowed).
 Respect any limit on the total input size (bytes/megabytes) exactly. The generator must finish in a few seconds.
-Answer format: at most 5 short lines of analysis, then ONE ```python code block. No other text.
+Answer format: START your answer with ONE ```python code block (put your reasoning in short code comments), then at most 2 lines of text.
 
 PROBLEM STATEMENT:
 {statement}
