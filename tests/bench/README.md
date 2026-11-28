@@ -29,6 +29,8 @@ not by the system's artifacts: `hacked`, `invalid` (the system's validator was t
 **No counter-tests live here.** Only the pipeline produces inputs; the samples in the statements
 pass every wrong solution (`tests/check_tasks.py --tasks tests/bench` fails otherwise).
 
+6 problems, 19 wrong solutions:
+
 | Problem | Topic | Wrong solutions (class, expected verdict) |
 |---|---|---|
 | 101 | max product of a pair | overflow (WA); small-case logic x2 (WA); complexity TL |
